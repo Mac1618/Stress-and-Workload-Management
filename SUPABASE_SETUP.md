@@ -1,0 +1,152 @@
+# Supabase Setup Guide
+
+This app is fully wired to Supabase (Postgres + Auth + Row Level Security). Until
+you connect a real project, the app shows a "Connect Supabase to continue" screen
+instead of crashing. Follow these steps in order.
+
+## 1. Create a Supabase project
+
+1. Go to **[supabase.com](https://supabase.com)** and sign in (or create a free account).
+2. Click **New Project**. Pick any name/region, and set a database password
+   (save it somewhere — you won't need it for this app, but Supabase requires
+   it and it's good to keep for later).
+3. Wait ~1-2 minutes for the project to finish provisioning.
+
+## 2. Get your API credentials
+
+1. In your new project, go to **Project Settings** (gear icon) → **API Keys**.
+2. Copy two values:
+   - **Project URL** → this is `NEXT_PUBLIC_SUPABASE_URL`
+   - Your **public** key → this is `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Supabase
+     has two naming schemes depending on when your project was created —
+     grab whichever one your dashboard shows:
+     - Newer projects: labeled **Publishable key**, starts with `sb_publishable_...`
+     - Older projects: labeled **anon** / **public**, a long JWT starting with `eyJ...`
+
+   > ⚠️ **Do not** use the **Secret key** (`sb_secret_...`) or **service_role**
+   > key here, or anywhere in this project. Anything named `NEXT_PUBLIC_*` gets
+   > bundled into client-side JavaScript that ships to the browser — Supabase
+   > will actively reject a secret key used that way (you'll see "Forbidden
+   > use of secret API key in browser"). The public/publishable/anon key is
+   > the only one safe to expose; Row Level Security is what actually protects
+   > your data, not keeping this key secret.
+
+3. In the project root, copy `.env.local.example` to a new file named
+   `.env.local` and paste in your values:
+
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_xxxxxxxxxxxxxxxxxxxx
+   ```
+
+   Double-check the file only has **one** line per variable — if you paste a
+   second attempt underneath instead of replacing the first, the original
+   (wrong) value silently wins and the new line does nothing.
+
+4. Restart the dev server (`npm run dev`). The "Connect Supabase" screen
+   should disappear — you'll land on the sign-in page instead (with no
+   accounts yet, since the database is still empty).
+
+## 3. Create the database schema
+
+1. In the Supabase dashboard, open the **SQL Editor** (left sidebar).
+2. Click **New query**, paste in the entire contents of
+   [`supabase/migrations/0001_init.sql`](./supabase/migrations/0001_init.sql),
+   and click **Run**. This creates all tables, the `is_adviser()` helper
+   function, the auto-profile-creation trigger, and every Row Level Security
+   policy.
+3. Open another **New query**, paste in the entire contents of
+   [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
+   the workload/stress config defaults, the 10 stress questions, the 8
+   recommendations, and the 4 default groups (GAS/STEM/HUMSS/Unassigned) —
+   everything the app expects to already exist.
+
+## 4. Create the two demo accounts
+
+Sign-up in the app only ever creates **student** accounts (see
+`src/context/auth-context.tsx`), so create both demo accounts directly in
+Supabase, then promote the adviser manually:
+
+1. In the dashboard, go to **Authentication** → **Users** → **Add user** →
+   **Create new user**.
+2. Create the student account:
+   - Email: `eden.cataring@student.edu.ph`
+   - Password: `student123`
+   - Check **Auto Confirm User** so it doesn't need email verification.
+3. Create the adviser account the same way:
+   - Email: `adviser@school.edu.ph`
+   - Password: `adviser123`
+   - Check **Auto Confirm User**.
+4. Each user gets a `profiles` row automatically (via the trigger from step 3),
+   defaulted to `role = 'student'`. Promote the adviser account by running
+   this in the **SQL Editor**:
+
+   ```sql
+   update public.profiles
+   set role = 'adviser'
+   where email = 'adviser@school.edu.ph';
+   ```
+
+5. Back in the app's sign-in page, the **Demo Student** / **Demo Adviser**
+   quick-login buttons will now work.
+
+## 5. (Optional) Backfill demo tasks for the student account
+
+The student's task list starts empty (a fresh account has no tasks yet). If
+you'd like a few tasks pre-loaded to match the original mockups, run this in
+the SQL Editor — it looks up the student by email, so it's safe to run as-is:
+
+```sql
+insert into public.tasks (
+  user_id, title, description, subject, task_type,
+  due_date, due_time, created_date, estimated_hours, priority, status, progress
+)
+select id, v.title, v.description, v.subject, v.task_type,
+       v.due_date::date, v.due_time, v.created_date::date, v.estimated_hours, v.priority, v.status, v.progress
+from public.profiles, (values
+  ('General Mathematics Assignment', 'Problem set/Exercises', 'General Mathematics', 'Assignment', '2025-05-13', '2:00 PM', '2025-05-07', 1.5, 'High', 'In Progress', 60),
+  ('Oral Communication Presentation', 'Group Presentation', 'Oral Communication', 'Presentation', '2025-05-14', '10:00 AM', '2025-05-08', 2, 'Medium', 'Pending', 0),
+  ('Research Project - Data Gathering', 'Collect and record data', 'Practical Research 2', 'Project', '2025-05-16', '11:59 PM', '2025-05-10', 3, 'High', 'Pending', 25),
+  ('Science Lab Report', 'Experiment write-up', 'Science', 'Report', '2025-05-10', '5:00 PM', '2025-05-04', 2, 'High', 'Overdue', 0),
+  ('Filipino Reading Activity', 'Reading logs and worksheet', 'Filipino', 'Activity', '2025-05-18', '8:00 PM', '2025-05-12', 1, 'Low', 'Completed', 100)
+) as v(title, description, subject, task_type, due_date, due_time, created_date, estimated_hours, priority, status, progress)
+where profiles.email = 'eden.cataring@student.edu.ph';
+```
+
+## 6. You're done
+
+Sign in with either demo account and the whole app — tasks, notifications,
+stress assessment, workload/stress config, groups, recommendations — now runs
+on your real Supabase project. Everything an adviser edits (thresholds,
+questions, recommendations, group assignments) is immediately visible to
+students, enforced by the database's Row Level Security policies, not just
+the UI.
+
+### A couple of things worth knowing
+
+- **Notifications start empty.** There's no automatic "task due soon"
+  generator yet (that would need a scheduled job or a database trigger) —
+  it's a real table, just nothing writes to it automatically today.
+- **Changing your profile email in the app doesn't change your login email.**
+  The Profile page's email field is read-only for that reason — updating your
+  actual Supabase Auth login email is a separate flow (`supabase.auth.updateUser`)
+  that isn't wired up yet.
+- **Sign-up email confirmation, and the "email rate limit exceeded" error.**
+  By default, new Supabase projects require email confirmation before a
+  session is created, and Supabase's *built-in* email sender (the one that's
+  active until you configure your own SMTP) is capped at a very low rate —
+  a handful of emails per hour. Nothing in this app's code sends that email;
+  `signup()` in `src/context/auth-context.tsx` only calls
+  `supabase.auth.signUp(...)`, and Supabase Auth sends the confirmation email
+  itself. If you see **"email rate limit exceeded"** while testing sign-ups
+  repeatedly, that's this limit, not a bug — and the limit resets on its own
+  after a while, but it'll keep tripping as long as confirmation emails keep
+  firing.
+
+  To stop this from happening at all: go to **Authentication** → **Providers**
+  (or **Sign In / Providers**) → **Email**, and turn off **"Confirm email"**.
+  Once it's off, `supabase.auth.signUp()` returns an active session
+  immediately — no email is sent, so there's nothing left to rate-limit. This
+  is fine for a school project; for a real production deployment you'd want
+  confirmation back on with your own SMTP provider configured (Project
+  Settings → Auth → SMTP Settings), which has much higher limits.

@@ -43,7 +43,21 @@ instead of crashing. Follow these steps in order.
    second attempt underneath instead of replacing the first, the original
    (wrong) value silently wins and the new line does nothing.
 
-4. Restart the dev server (`npm run dev`). The "Connect Supabase" screen
+4. **Optional but recommended** — also copy your **Secret key**
+   (`sb_secret_...`, or the legacy **service_role** key) into a third line:
+
+   ```
+   SUPABASE_SERVICE_ROLE_KEY=sb_secret_xxxxxxxxxxxxxxxxxxxx
+   ```
+
+   Note there is **no** `NEXT_PUBLIC_` prefix — that's exactly what keeps this
+   key on the server. It's read by one file only
+   ([`src/app/api/admin/students/reject/route.ts`](./src/app/api/admin/students/reject/route.ts)),
+   which is the only operation that needs it: deleting a student's login
+   account when an adviser rejects them. Skip it and everything else still
+   works — only the **Reject** button will report that the key is missing.
+
+5. Restart the dev server (`npm run dev`). The "Connect Supabase" screen
    should disappear — you'll land on the sign-in page instead (with no
    accounts yet, since the database is still empty).
 
@@ -56,10 +70,16 @@ instead of crashing. Follow these steps in order.
    function, the auto-profile-creation trigger, and every Row Level Security
    policy.
 3. Open another **New query**, paste in the entire contents of
+   [`supabase/migrations/0002_student_approval_and_notifications.sql`](./supabase/migrations/0002_student_approval_and_notifications.sql),
+   and click **Run**. This adds the student approval workflow
+   (`profiles.status`), notification de-duplication, and retires the old
+   "Unassigned" placeholder group. It's safe to re-run, and it grandfathers
+   every account that already exists in as `approved`.
+4. Open another **New query**, paste in the entire contents of
    [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
    the workload/stress config defaults, the 10 stress questions, the 8
-   recommendations, and the 4 default groups (GAS/STEM/HUMSS/Unassigned) —
-   everything the app expects to already exist.
+   recommendations, and the 3 default groups (GAS/STEM/HUMSS) — everything the
+   app expects to already exist.
 
 ## 4. Create the two demo accounts
 
@@ -78,14 +98,32 @@ Supabase, then promote the adviser manually:
    - Password: `adviser123`
    - Check **Auto Confirm User**.
 4. Each user gets a `profiles` row automatically (via the trigger from step 3),
-   defaulted to `role = 'student'`. Promote the adviser account by running
-   this in the **SQL Editor**:
+   defaulted to `role = 'student'` and `status = 'pending'`. Promote the
+   adviser account, and approve both, by running this in the **SQL Editor**:
 
    ```sql
+   alter table public.profiles disable trigger before_profile_update;
+
    update public.profiles
-   set role = 'adviser'
+   set role = 'adviser', status = 'approved'
    where email = 'adviser@school.edu.ph';
+
+   update public.profiles
+   set status = 'approved'
+   where email = 'eden.cataring@student.edu.ph';
+
+   alter table public.profiles enable trigger before_profile_update;
    ```
+
+   > ⚠️ The `disable trigger` / `enable trigger` lines are **not optional**.
+   > `before_profile_update` blocks anyone who isn't an adviser from changing
+   > `role`/`status`, and it decides that by calling `auth.uid()` — which is
+   > `NULL` in the SQL Editor, because there's no logged-in user there. So
+   > without disabling it first, the `update` runs, reports success, and
+   > silently leaves the old values in place. Once you have one working
+   > adviser account, every later approval happens through the app's
+   > **Students** page instead, where `auth.uid()` is set correctly and the
+   > trigger does its job.
 
 5. Back in the app's sign-in page, the **Demo Student** / **Demo Adviser**
    quick-login buttons will now work.
@@ -124,9 +162,17 @@ the UI.
 
 ### A couple of things worth knowing
 
-- **Notifications start empty.** There's no automatic "task due soon"
-  generator yet (that would need a scheduled job or a database trigger) —
-  it's a real table, just nothing writes to it automatically today.
+- **New students need approving.** Sign-up creates the account with
+  `status = 'pending'`; until an adviser approves it on the **Students** page,
+  the student only sees a "waiting for approval" screen. Rejecting deletes the
+  account outright (freeing the email to register again); blocking keeps it,
+  so the email stays taken and can be unblocked later.
+- **Notifications are generated in the browser.** On each load the app works
+  out which alerts *should* exist from your tasks and stress results (due
+  within 3 days, overdue, last check-in came back High) and writes any that
+  are missing. A `dedupe_key` unique index keeps reloads from piling up
+  duplicates. Nothing is emailed — they only appear in the Notifications page
+  and the bell icon.
 - **Changing your profile email in the app doesn't change your login email.**
   The Profile page's email field is read-only for that reason — updating your
   actual Supabase Auth login email is a separate flow (`supabase.auth.updateUser`)

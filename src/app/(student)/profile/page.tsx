@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { CardSkeleton } from "@/components/shared/skeletons";
 import { useTasks } from "@/context/tasks-context";
 import { useAuth } from "@/context/auth-context";
 import { useGroups } from "@/context/groups-context";
@@ -32,6 +33,8 @@ export default function ProfilePage() {
   const [memberSince, setMemberSince] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!authUser) return;
@@ -56,6 +59,7 @@ export default function ProfilePage() {
               })
             : "",
         );
+        setLoading(false);
       });
     return () => {
       active = false;
@@ -70,21 +74,43 @@ export default function ProfilePage() {
   async function handleSave() {
     if (!authUser) return;
     setSaving(true);
-    await supabase
+    setSaveError("");
+    const { error } = await supabase
       .from("profiles")
       .update({ name: form.name, track: form.track, bio: form.bio })
       .eq("id", authUser.id);
+    if (error) {
+      setSaving(false);
+      setSaveError(error.message);
+      return;
+    }
     await refreshProfile();
     setSaving(false);
     setSaved(true);
   }
 
+  const header = (
+    <PageHeader
+      title="Profile"
+      subtitle="Manage your personal and academic information."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <CardSkeleton bodyClassName="h-72" className="lg:col-span-1" />
+          <CardSkeleton bodyClassName="h-72" className="lg:col-span-2" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Profile"
-        subtitle="Manage your personal and academic information."
-      />
+      {header}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="gap-4 lg:col-span-1">
@@ -186,12 +212,15 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex items-center justify-end gap-3 border-t pt-4">
-              {saved ? (
+              {saveError ? (
+                <span className="text-sm text-rose-600">{saveError}</span>
+              ) : null}
+              {saved && !saving ? (
                 <span className="text-sm font-medium text-emerald-700">
                   Profile saved ✓
                 </span>
               ) : null}
-              <Button onClick={handleSave} disabled={saving}>
+              <Button onClick={handleSave} loading={saving}>
                 {saving ? "Saving..." : "Save Changes"}
               </Button>
             </div>

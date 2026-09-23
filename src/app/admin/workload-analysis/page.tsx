@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { EditableList } from "@/components/admin/editable-list";
 import { LevelBadge } from "@/components/shared/badges";
+import { CardSkeleton } from "@/components/shared/skeletons";
+import { useAction } from "@/lib/use-action";
 import { useWorkloadConfig } from "@/context/workload-config-context";
 import { useTasks } from "@/context/tasks-context";
 import { getActiveHours } from "@/lib/workload";
@@ -15,39 +17,64 @@ import { getActiveHours } from "@/lib/workload";
 export default function AdminWorkloadAnalysisPage() {
   const {
     config,
+    loading: configLoading,
     updateSubjects,
     updateTaskTypes,
     updateThresholds,
     computeWorkloadLevel,
     computeCapacityPercent,
   } = useWorkloadConfig();
-  const { tasks } = useTasks();
+  const { tasks, loading: tasksLoading } = useTasks();
 
-  const [lowMax, setLowMax] = useState(String(config.thresholds.lowMaxHours));
-  const [mediumMax, setMediumMax] = useState(String(config.thresholds.mediumMaxHours));
-  const [thresholdError, setThresholdError] = useState("");
+  const loading = configLoading || tasksLoading;
+
+  // null means "the adviser hasn't typed yet, so follow the saved config".
+  // Seeding useState directly would freeze the built-in defaults in place,
+  // since the real config only arrives after the first render.
+  const [lowMaxInput, setLowMaxInput] = useState<string | null>(null);
+  const [mediumMaxInput, setMediumMaxInput] = useState<string | null>(null);
+  const [savedThresholds, setSavedThresholds] = useState(false);
+  const saveThresholds = useAction(updateThresholds);
+
+  const lowMax = lowMaxInput ?? String(config.thresholds.lowMaxHours);
+  const mediumMax = mediumMaxInput ?? String(config.thresholds.mediumMaxHours);
+  const setLowMax = setLowMaxInput;
+  const setMediumMax = setMediumMaxInput;
 
   const activeHours = getActiveHours(tasks);
   const previewLevel = computeWorkloadLevel(activeHours);
   const previewCapacity = computeCapacityPercent(activeHours);
 
-  function handleSaveThresholds() {
-    const low = Number(lowMax);
-    const medium = Number(mediumMax);
-    if (!(low > 0) || !(medium > low)) {
-      setThresholdError("Medium max must be greater than Low max, and both must be positive.");
-      return;
-    }
-    setThresholdError("");
-    updateThresholds({ lowMaxHours: low, mediumMaxHours: medium });
+  async function handleSaveThresholds() {
+    setSavedThresholds(false);
+    const result = await saveThresholds.run({
+      lowMaxHours: Number(lowMax),
+      mediumMaxHours: Number(mediumMax),
+    });
+    if (result.ok) setSavedThresholds(true);
+  }
+
+  const header = (
+    <PageHeader
+      title="Workload Analysis Settings"
+      subtitle="Define what counts as Low, Medium, or High workload, and manage the options students see on Add Task."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <CardSkeleton bodyClassName="h-40" />
+        <CardSkeleton bodyClassName="h-32" />
+        <CardSkeleton bodyClassName="h-32" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Workload Analysis Settings"
-        subtitle="Define what counts as Low, Medium, or High workload, and manage the options students see on Add Task."
-      />
+      {header}
 
       <Card className="gap-4">
         <CardHeader>
@@ -85,8 +112,8 @@ export default function AdminWorkloadAnalysisPage() {
               </p>
             </div>
           </div>
-          {thresholdError ? (
-            <p className="text-sm text-rose-600">{thresholdError}</p>
+          {saveThresholds.error ? (
+            <p className="text-sm text-rose-600">{saveThresholds.error}</p>
           ) : null}
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-3">
             <p className="text-sm text-muted-foreground">
@@ -95,8 +122,13 @@ export default function AdminWorkloadAnalysisPage() {
             </p>
             <LevelBadge level={previewLevel} />
           </div>
-          <div className="flex justify-end">
-            <Button onClick={handleSaveThresholds}>Save Thresholds</Button>
+          <div className="flex items-center justify-end gap-3">
+            {savedThresholds && !saveThresholds.pending ? (
+              <span className="text-sm font-medium text-emerald-700">Thresholds saved ✓</span>
+            ) : null}
+            <Button onClick={handleSaveThresholds} loading={saveThresholds.pending}>
+              {saveThresholds.pending ? "Saving..." : "Save Thresholds"}
+            </Button>
           </div>
         </CardContent>
       </Card>

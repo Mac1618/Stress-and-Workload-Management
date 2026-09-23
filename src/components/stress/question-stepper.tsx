@@ -11,10 +11,17 @@ import type { StressQuestion } from "@/types/stress-config";
 
 interface QuestionStepperProps {
   questions: StressQuestion[];
-  onComplete: (answers: Record<string, number>) => void;
+  onComplete: (answers: Record<string, number>) => Promise<void>;
+  submitting?: boolean;
+  error?: string;
 }
 
-export function QuestionStepper({ questions, onComplete }: QuestionStepperProps) {
+export function QuestionStepper({
+  questions,
+  onComplete,
+  submitting = false,
+  error,
+}: QuestionStepperProps) {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
@@ -27,10 +34,10 @@ export function QuestionStepper({ questions, onComplete }: QuestionStepperProps)
     setAnswers((current) => ({ ...current, [question.id]: value }));
   }
 
-  function handleNext() {
-    if (!hasAnswer) return;
+  async function handleNext() {
+    if (!hasAnswer || submitting) return;
     if (isLastStep) {
-      onComplete(answers);
+      await onComplete(answers);
     } else {
       setStep((s) => s + 1);
     }
@@ -78,19 +85,26 @@ export function QuestionStepper({ questions, onComplete }: QuestionStepperProps)
           })}
         </div>
 
+        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+
         <div className="flex items-center justify-between border-t pt-4">
           <Button
             variant="outline"
             onClick={handleBack}
-            disabled={step === 0}
+            disabled={step === 0 || submitting}
             className="gap-1.5"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
           </Button>
-          <Button onClick={handleNext} disabled={!hasAnswer} className="gap-1.5">
-            {isLastStep ? "Finish" : "Next"}
-            <ArrowRight className="h-4 w-4" />
+          <Button
+            onClick={handleNext}
+            disabled={!hasAnswer}
+            loading={submitting}
+            className="gap-1.5"
+          >
+            {submitting ? "Submitting..." : isLastStep ? "Finish" : "Next"}
+            {submitting ? null : <ArrowRight className="h-4 w-4" />}
           </Button>
         </div>
       </CardContent>

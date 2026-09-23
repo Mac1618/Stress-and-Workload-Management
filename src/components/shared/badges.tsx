@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import type { AccountStatus } from "@/types/auth";
 import type { TaskPriority, TaskStatus } from "@/types/task";
 
 const priorityStyles: Record<TaskPriority, string> = {
@@ -55,6 +56,31 @@ export function LevelBadge({ level }: { level: "Low" | "Medium" | "High" }) {
       )}
     >
       {level}
+    </span>
+  );
+}
+
+const accountStatusStyles: Record<AccountStatus, string> = {
+  pending: "bg-amber-100 text-amber-700",
+  approved: "bg-emerald-100 text-emerald-700",
+  blocked: "bg-rose-100 text-rose-700",
+};
+
+const accountStatusLabels: Record<AccountStatus, string> = {
+  pending: "Pending",
+  approved: "Approved",
+  blocked: "Blocked",
+};
+
+export function AccountStatusBadge({ status }: { status: AccountStatus }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold",
+        accountStatusStyles[status],
+      )}
+    >
+      {accountStatusLabels[status]}
     </span>
   );
 }

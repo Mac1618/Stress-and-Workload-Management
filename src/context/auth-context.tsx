@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { needsApproval } from "@/lib/auth-routes";
 import { rowToAppUser, type ProfileRow } from "@/lib/supabase/mappers";
-import type { AppUser, Role } from "@/types/auth";
+import type { AccountStatus, AppUser, Role } from "@/types/auth";
 
 interface SignupInput {
   name: string;
@@ -20,7 +21,10 @@ interface AuthResult {
 interface AuthContextValue {
   currentUser: AppUser | null;
   role: Role | null;
+  status: AccountStatus | null;
   isAuthenticated: boolean;
+  /** Student-only: signed in, but an adviser hasn't cleared the account yet. */
+  awaitingApproval: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<AuthResult>;
   signup: (input: SignupInput) => Promise<AuthResult>;
@@ -124,7 +128,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       currentUser,
       role: currentUser?.role ?? null,
+      status: currentUser?.status ?? null,
       isAuthenticated: currentUser !== null,
+      awaitingApproval: needsApproval(currentUser),
       isLoading,
       login,
       signup,

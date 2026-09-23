@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import { routeForUser } from "@/lib/auth-routes";
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { signup, isAuthenticated } = useAuth();
+  const { signup, isAuthenticated, currentUser } = useAuth();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -23,9 +24,11 @@ export default function SignUpPage() {
   const [submitting, setSubmitting] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
 
+  // A brand new account is always pending, so this lands on /pending rather
+  // than the dashboard.
   useEffect(() => {
-    if (isAuthenticated) router.replace("/dashboard");
-  }, [isAuthenticated, router]);
+    if (isAuthenticated) router.replace(routeForUser(currentUser));
+  }, [isAuthenticated, currentUser, router]);
 
   function handleChange<K extends keyof typeof form>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -83,7 +86,7 @@ export default function SignUpPage() {
       <CardHeader>
         <CardTitle className="text-lg">Create a student account</CardTitle>
         <CardDescription>
-          Start tracking your academic workload and stress.
+          Your adviser reviews new accounts before you can sign in.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

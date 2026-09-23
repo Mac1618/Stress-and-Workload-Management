@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { rowToWorkloadConfig, type WorkloadConfigRow } from "@/lib/supabase/mappers";
 import { DEFAULT_WORKLOAD_CONFIG } from "@/lib/workload-config-defaults";
+import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
 import type { WorkloadConfig, WorkloadThresholds } from "@/types/workload-config";
 
 export type WorkloadLevel = "Low" | "Medium" | "High";
@@ -11,10 +12,10 @@ export type WorkloadLevel = "Low" | "Medium" | "High";
 interface WorkloadConfigContextValue {
   config: WorkloadConfig;
   loading: boolean;
-  updateSubjects: (subjects: string[]) => void;
-  updateTaskTypes: (taskTypes: string[]) => void;
-  updateThresholds: (thresholds: WorkloadThresholds) => void;
-  updateCapacityMaxHours: (hours: number) => void;
+  updateSubjects: (subjects: string[]) => Promise<ActionResult>;
+  updateTaskTypes: (taskTypes: string[]) => Promise<ActionResult>;
+  updateThresholds: (thresholds: WorkloadThresholds) => Promise<ActionResult>;
+  updateCapacityMaxHours: (hours: number) => Promise<ActionResult>;
   computeWorkloadLevel: (activeHours: number) => WorkloadLevel;
   computeCapacityPercent: (activeHours: number) => number;
 }
@@ -46,58 +47,64 @@ export function WorkloadConfigProvider({ children }: { children: React.ReactNode
   }, [supabase]);
 
   const updateSubjects = useCallback(
-    (subjects: string[]) => {
-      if (subjects.length === 0) return;
-      setConfig((current) => ({ ...current, subjects }));
-      supabase
+    async (subjects: string[]): Promise<ActionResult> => {
+      if (subjects.length === 0) return actionFailed("Keep at least one subject.");
+      const { error } = await supabase
         .from("workload_config")
         .update({ subjects })
-        .eq("id", 1)
-        .then(undefined, () => {});
+        .eq("id", 1);
+      if (error) return actionFailed(error.message);
+      setConfig((current) => ({ ...current, subjects }));
+      return ACTION_OK;
     },
     [supabase],
   );
 
   const updateTaskTypes = useCallback(
-    (taskTypes: string[]) => {
-      if (taskTypes.length === 0) return;
-      setConfig((current) => ({ ...current, taskTypes }));
-      supabase
+    async (taskTypes: string[]): Promise<ActionResult> => {
+      if (taskTypes.length === 0) return actionFailed("Keep at least one task type.");
+      const { error } = await supabase
         .from("workload_config")
         .update({ task_types: taskTypes })
-        .eq("id", 1)
-        .then(undefined, () => {});
+        .eq("id", 1);
+      if (error) return actionFailed(error.message);
+      setConfig((current) => ({ ...current, taskTypes }));
+      return ACTION_OK;
     },
     [supabase],
   );
 
   const updateThresholds = useCallback(
-    (thresholds: WorkloadThresholds) => {
+    async (thresholds: WorkloadThresholds): Promise<ActionResult> => {
       if (thresholds.lowMaxHours <= 0 || thresholds.mediumMaxHours <= thresholds.lowMaxHours) {
-        return;
+        return actionFailed(
+          "Medium max must be greater than Low max, and both must be positive.",
+        );
       }
-      setConfig((current) => ({ ...current, thresholds }));
-      supabase
+      const { error } = await supabase
         .from("workload_config")
         .update({
           low_max_hours: thresholds.lowMaxHours,
           medium_max_hours: thresholds.mediumMaxHours,
         })
-        .eq("id", 1)
-        .then(undefined, () => {});
+        .eq("id", 1);
+      if (error) return actionFailed(error.message);
+      setConfig((current) => ({ ...current, thresholds }));
+      return ACTION_OK;
     },
     [supabase],
   );
 
   const updateCapacityMaxHours = useCallback(
-    (hours: number) => {
-      if (hours <= 0) return;
-      setConfig((current) => ({ ...current, capacityMaxHours: hours }));
-      supabase
+    async (hours: number): Promise<ActionResult> => {
+      if (hours <= 0) return actionFailed("Capacity must be greater than zero.");
+      const { error } = await supabase
         .from("workload_config")
         .update({ capacity_max_hours: hours })
-        .eq("id", 1)
-        .then(undefined, () => {});
+        .eq("id", 1);
+      if (error) return actionFailed(error.message);
+      setConfig((current) => ({ ...current, capacityMaxHours: hours }));
+      return ACTION_OK;
     },
     [supabase],
   );

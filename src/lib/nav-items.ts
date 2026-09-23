@@ -9,6 +9,7 @@ import {
   Sparkles,
   Timer,
   User,
+  UserCheck,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -33,6 +34,7 @@ export const studentNavItems: NavItem[] = [
 ];
 
 export const adminNavItems: NavItem[] = [
+  { href: "/admin/students", label: "Students", icon: UserCheck },
   { href: "/admin/groups", label: "Groups", icon: Users },
   { href: "/admin/workload-analysis", label: "Workload Analysis", icon: BarChart3 },
   { href: "/admin/stress-assessment", label: "Stress Assessment", icon: Timer },

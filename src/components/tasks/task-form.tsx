@@ -42,11 +42,13 @@ const emptyForm = {
 };
 
 interface TaskFormProps {
-  onSubmit: (task: Task) => void;
+  onSubmit: (task: Task) => Promise<void>;
   onCancel: () => void;
+  submitting?: boolean;
+  error?: string;
 }
 
-export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
+export function TaskForm({ onSubmit, onCancel, submitting = false, error }: TaskFormProps) {
   const formId = useId();
   const [form, setForm] = useState(emptyForm);
   const { config } = useWorkloadConfig();
@@ -59,8 +61,8 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
       form.estimatedTime,
   );
 
-  function handleSave() {
-    if (!isValid) return;
+  async function handleSave() {
+    if (!isValid || submitting) return;
 
     const estimatedOption = config.estimatedTimeOptions.find(
       (option) => option.label === form.estimatedTime,
@@ -81,7 +83,7 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
       progress: form.status === "Completed" ? 100 : 0,
     };
 
-    onSubmit(newTask);
+    await onSubmit(newTask);
   }
 
   return (
@@ -291,12 +293,14 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
         </CardContent>
       </Card>
 
+      {error ? <p className="text-right text-sm text-rose-600">{error}</p> : null}
+
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
-        <Button onClick={handleSave} disabled={!isValid}>
-          Save Task
+        <Button onClick={handleSave} disabled={!isValid} loading={submitting}>
+          {submitting ? "Saving..." : "Save Task"}
         </Button>
       </div>
     </div>

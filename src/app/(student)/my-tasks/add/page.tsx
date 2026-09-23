@@ -6,15 +6,18 @@ import { ArrowLeft } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
 import { TaskForm } from "@/components/tasks/task-form";
 import { useTasks } from "@/context/tasks-context";
+import { useAction } from "@/lib/use-action";
 import type { Task } from "@/types/task";
 
 export default function AddTaskPage() {
   const router = useRouter();
   const { addTask } = useTasks();
+  const create = useAction(addTask);
 
   async function handleSubmit(task: Task) {
-    await addTask(task);
-    router.push("/my-tasks");
+    const result = await create.run(task);
+    // Stay on the form when the insert fails, so the typed-in work isn't lost.
+    if (result.ok) router.push("/my-tasks");
   }
 
   function handleCancel() {
@@ -44,7 +47,12 @@ export default function AddTaskPage() {
       </div>
 
       <div className="mx-auto max-w-3xl">
-        <TaskForm onSubmit={handleSubmit} onCancel={handleCancel} />
+        <TaskForm
+          onSubmit={handleSubmit}
+          onCancel={handleCancel}
+          submitting={create.pending}
+          error={create.error}
+        />
       </div>
     </div>
   );

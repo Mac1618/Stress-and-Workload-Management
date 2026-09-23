@@ -5,11 +5,12 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { CalendarGrid } from "@/components/calendar/calendar-grid";
 import { DayTasksCard } from "@/components/calendar/day-tasks-card";
+import { CardSkeleton } from "@/components/shared/skeletons";
 import { useTasks } from "@/context/tasks-context";
 import { getTodayIso } from "@/lib/date";
 
 export default function CalendarPage() {
-  const { tasks } = useTasks();
+  const { tasks, loading } = useTasks();
   const todayIso = useMemo(() => getTodayIso(), []);
   const [todayYear, todayMonth] = useMemo(
     () => todayIso.split("-").map(Number),
@@ -53,12 +54,26 @@ export default function CalendarPage() {
     setSelectedIso(todayIso);
   }
 
+  const header = (
+    <PageHeader
+      title="Calendar"
+      subtitle="See all your tasks and deadlines in one place."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <CardSkeleton bodyClassName="h-80" />
+        <CardSkeleton bodyClassName="h-32" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Calendar"
-        subtitle="See all your tasks and deadlines in one place."
-      />
+      {header}
 
       <Card>
         <CardContent>

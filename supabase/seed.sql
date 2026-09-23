@@ -91,12 +91,13 @@ where not exists (select 1 from public.recommendations);
 -- ---------------------------------------------------------------------------
 -- groups
 -- ---------------------------------------------------------------------------
+-- No "Unassigned" row on purpose: a student with group_id = null IS the
+-- unassigned state, and the Groups page renders them in their own bucket.
 insert into public.groups (name)
 select v.name
 from (values
   ('Grade 12 - GAS'),
   ('Grade 12 - STEM'),
-  ('Grade 12 - HUMSS'),
-  ('Unassigned')
+  ('Grade 12 - HUMSS')
 ) as v(name)
 where not exists (select 1 from public.groups);

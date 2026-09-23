@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import { routeForUser } from "@/lib/auth-routes";
 import { DEMO_CREDENTIALS } from "@/lib/auth-users";
 
 export default function SignInPage() {
   const router = useRouter();
-  const { login, isAuthenticated, role } = useAuth();
+  const { login, isAuthenticated, currentUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -20,8 +21,8 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    router.replace(role === "adviser" ? "/admin/groups" : "/dashboard");
-  }, [isAuthenticated, role, router]);
+    router.replace(routeForUser(currentUser));
+  }, [isAuthenticated, currentUser, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

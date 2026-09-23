@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   MoreVertical,
   Plus,
   Search,
@@ -41,6 +42,8 @@ import { PriorityBadge, StatusBadge } from "@/components/shared/badges";
 import { SubjectIcon } from "@/components/tasks/subject-icon";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useRowAction } from "@/lib/use-action";
+import type { ActionResult } from "@/lib/action-result";
 import type { Task, TaskPriority, TaskStatus } from "@/types/task";
 
 const tabs: { label: string; value: TaskStatus | "All" }[] = [
@@ -58,8 +61,8 @@ const DEFAULT_PAGE_SIZE = 10;
 
 interface TasksTableProps {
   tasks: Task[];
-  onDelete: (id: string) => void;
-  onMarkComplete: (id: string) => void;
+  onDelete: (id: string) => Promise<ActionResult>;
+  onMarkComplete: (id: string) => Promise<ActionResult>;
   initialSearch?: string;
 }
 
@@ -69,6 +72,10 @@ export function TasksTable({
   onMarkComplete,
   initialSearch = "",
 }: TasksTableProps) {
+  const remove = useRowAction(onDelete);
+  const complete = useRowAction(onMarkComplete);
+  const rowBusy = (id: string) => remove.pendingId === id || complete.pendingId === id;
+  const actionError = remove.error || complete.error;
   const [activeTab, setActiveTab] = useState<TaskStatus | "All">("All");
   const [search, setSearch] = useState(initialSearch);
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority[]>([]);
@@ -201,6 +208,8 @@ export function TasksTable({
         </div>
       </div>
 
+      {actionError ? <p className="text-sm text-rose-600">{actionError}</p> : null}
+
       <div className="-mx-4 overflow-x-auto sm:-mx-6">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
@@ -261,18 +270,25 @@ export function TasksTable({
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right sm:px-6">
+                  {/* The menu closes on click, so the row's spinner lives on
+                      the trigger itself while the write is in flight. */}
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={
                         <Button variant="ghost" size="icon" className="h-8 w-8" />
                       }
+                      disabled={rowBusy(task.id)}
                     >
-                      <MoreVertical className="h-4 w-4" />
+                      {rowBusy(task.id) ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <MoreVertical className="h-4 w-4" />
+                      )}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
                         disabled={task.status === "Completed"}
-                        onClick={() => onMarkComplete(task.id)}
+                        onClick={() => complete.run(task.id, task.id)}
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Mark as Complete
@@ -281,7 +297,7 @@ export function TasksTable({
                       <DropdownMenuItem
                         variant="destructive"
                         disabled={!DELETABLE_STATUSES.includes(task.status)}
-                        onClick={() => onDelete(task.id)}
+                        onClick={() => remove.run(task.id, task.id)}
                       >
                         <Trash2 className="h-4 w-4" />
                         Delete Task

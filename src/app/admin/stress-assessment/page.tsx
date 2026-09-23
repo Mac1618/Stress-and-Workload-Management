@@ -8,43 +8,76 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { CardSkeleton } from "@/components/shared/skeletons";
+import { useAction, useRowAction } from "@/lib/use-action";
 import { useStressConfig } from "@/context/stress-config-context";
 
 export default function AdminStressAssessmentPage() {
-  const { config, totalPoints, updateThresholds, addQuestion, updateQuestion, removeQuestion } =
-    useStressConfig();
+  const {
+    config,
+    loading,
+    totalPoints,
+    updateThresholds,
+    addQuestion,
+    editQuestion,
+    saveQuestion,
+    removeQuestion,
+  } = useStressConfig();
 
-  const [lowMax, setLowMax] = useState(String(config.thresholds.lowMax));
-  const [mediumMax, setMediumMax] = useState(String(config.thresholds.mediumMax));
-  const [thresholdError, setThresholdError] = useState("");
+  const saveThresholds = useAction(updateThresholds);
+  const createQuestion = useAction(addQuestion);
+  const persistQuestion = useRowAction(saveQuestion);
+  const dropQuestion = useRowAction(removeQuestion);
+
+  // null means "not edited yet, follow the saved config" — the real config
+  // lands after the first render, so seeding useState would pin the defaults.
+  const [lowMaxInput, setLowMaxInput] = useState<string | null>(null);
+  const [mediumMaxInput, setMediumMaxInput] = useState<string | null>(null);
+  const [savedThresholds, setSavedThresholds] = useState(false);
+
+  const lowMax = lowMaxInput ?? String(config.thresholds.lowMax);
+  const mediumMax = mediumMaxInput ?? String(config.thresholds.mediumMax);
+  const setLowMax = setLowMaxInput;
+  const setMediumMax = setMediumMaxInput;
   const [newQuestion, setNewQuestion] = useState("");
   const [newPoints, setNewPoints] = useState("10");
 
-  function handleSaveThresholds() {
-    const low = Number(lowMax);
-    const medium = Number(mediumMax);
-    if (!(low > 0) || !(medium > low) || medium >= 100) {
-      setThresholdError("Low max must be positive, and Medium max must be greater than Low but less than 100.");
-      return;
-    }
-    setThresholdError("");
-    updateThresholds({ lowMax: low, mediumMax: medium });
+  async function handleSaveThresholds() {
+    setSavedThresholds(false);
+    const result = await saveThresholds.run({
+      lowMax: Number(lowMax),
+      mediumMax: Number(mediumMax),
+    });
+    if (result.ok) setSavedThresholds(true);
   }
 
-  function handleAddQuestion() {
-    const points = Number(newPoints);
-    if (!newQuestion.trim() || !(points > 0)) return;
-    addQuestion(newQuestion, points);
+  async function handleAddQuestion() {
+    const result = await createQuestion.run(newQuestion, Number(newPoints));
+    if (!result.ok) return;
     setNewQuestion("");
     setNewPoints("10");
   }
 
+  const header = (
+    <PageHeader
+      title="Stress Assessment Settings"
+      subtitle="Edit the questionnaire and the Low/Medium/High score thresholds."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <CardSkeleton bodyClassName="h-32" />
+        <CardSkeleton bodyClassName="h-80" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Stress Assessment Settings"
-        subtitle="Edit the questionnaire and the Low/Medium/High score thresholds."
-      />
+      {header}
 
       <Card className="gap-4">
         <CardHeader>
@@ -79,9 +112,16 @@ export default function AdminStressAssessmentPage() {
               </p>
             </div>
           </div>
-          {thresholdError ? <p className="text-sm text-rose-600">{thresholdError}</p> : null}
-          <div className="flex justify-end">
-            <Button onClick={handleSaveThresholds}>Save Thresholds</Button>
+          {saveThresholds.error ? (
+            <p className="text-sm text-rose-600">{saveThresholds.error}</p>
+          ) : null}
+          <div className="flex items-center justify-end gap-3">
+            {savedThresholds && !saveThresholds.pending ? (
+              <span className="text-sm font-medium text-emerald-700">Thresholds saved ✓</span>
+            ) : null}
+            <Button onClick={handleSaveThresholds} loading={saveThresholds.pending}>
+              {saveThresholds.pending ? "Saving..." : "Save Thresholds"}
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -116,9 +156,12 @@ export default function AdminStressAssessmentPage() {
                 <span className="text-sm font-medium text-muted-foreground sm:w-6">
                   {index + 1}.
                 </span>
+                {/* Edits are local while typing and written on blur, so a
+                    question isn't saved once per keystroke. */}
                 <Input
                   value={question.text}
-                  onChange={(e) => updateQuestion(question.id, { text: e.target.value })}
+                  onChange={(e) => editQuestion(question.id, { text: e.target.value })}
+                  onBlur={() => persistQuestion.run(question.id, question.id)}
                   className="flex-1"
                 />
                 <Input
@@ -126,22 +169,36 @@ export default function AdminStressAssessmentPage() {
                   min={1}
                   value={question.points}
                   onChange={(e) =>
-                    updateQuestion(question.id, { points: Number(e.target.value) || 0 })
+                    editQuestion(question.id, { points: Number(e.target.value) || 0 })
                   }
+                  onBlur={() => persistQuestion.run(question.id, question.id)}
                   className="w-full sm:w-24"
                 />
+                <span className="w-14 shrink-0 text-xs text-muted-foreground">
+                  {persistQuestion.pendingId === question.id ? "Saving..." : ""}
+                </span>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => removeQuestion(question.id)}
+                  onClick={() => dropQuestion.run(question.id, question.id)}
+                  loading={dropQuestion.pendingId === question.id}
                   disabled={config.questions.length <= 1}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  {dropQuestion.pendingId === question.id ? null : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
                 </Button>
               </div>
             ))}
           </div>
+
+          {persistQuestion.error ? (
+            <p className="text-sm text-rose-600">{persistQuestion.error}</p>
+          ) : null}
+          {dropQuestion.error ? (
+            <p className="text-sm text-rose-600">{dropQuestion.error}</p>
+          ) : null}
 
           <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center">
             <Input
@@ -157,11 +214,19 @@ export default function AdminStressAssessmentPage() {
               onChange={(e) => setNewPoints(e.target.value)}
               className="w-full sm:w-24"
             />
-            <Button variant="outline" className="gap-1.5" onClick={handleAddQuestion}>
-              <Plus className="h-4 w-4" />
-              Add Question
+            <Button
+              variant="outline"
+              className="gap-1.5"
+              onClick={handleAddQuestion}
+              loading={createQuestion.pending}
+            >
+              {createQuestion.pending ? null : <Plus className="h-4 w-4" />}
+              {createQuestion.pending ? "Adding..." : "Add Question"}
             </Button>
           </div>
+          {createQuestion.error ? (
+            <p className="text-sm text-rose-600">{createQuestion.error}</p>
+          ) : null}
         </CardContent>
       </Card>
     </div>

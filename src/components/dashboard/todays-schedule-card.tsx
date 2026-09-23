@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, CalendarCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { todaySchedule, dashboardSummary } from "@/lib/mock-data";
+import type { Task } from "@/types/task";
 
-export function TodaysScheduleCard() {
+export function TodaysScheduleCard({ tasks }: { tasks: Task[] }) {
   return (
     <Card className="gap-4">
       <CardHeader className="flex-row items-center justify-between">
@@ -17,24 +17,30 @@ export function TodaysScheduleCard() {
         </Link>
       </CardHeader>
       <CardContent className="space-y-5">
-        <ol className="relative space-y-5 border-l border-dashed border-border pl-5">
-          {todaySchedule.map((item) => (
-            <li key={item.time} className="relative">
-              <span className="absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              <p className="text-xs font-medium text-muted-foreground">
-                {item.time}
-              </p>
-              <p className="text-sm font-semibold">{item.title}</p>
-              <p className="text-xs text-muted-foreground">{item.subtitle}</p>
-            </li>
-          ))}
-        </ol>
+        {tasks.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Nothing due today. Enjoy the breathing room!
+          </p>
+        ) : (
+          <ol className="relative space-y-5 border-l border-dashed border-border pl-5">
+            {tasks.map((task) => (
+              <li key={task.id} className="relative">
+                <span className="absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                <p className="text-xs font-medium text-muted-foreground">{task.dueTime}</p>
+                <p className="text-sm font-semibold">{task.title}</p>
+                <p className="text-xs text-muted-foreground">
+                  {task.subject} &bull; {task.taskType}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
 
         <div className="flex items-start gap-3 rounded-xl bg-emerald-50 p-4">
           <CalendarCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div>
             <p className="text-sm font-semibold text-emerald-900">
-              You have {dashboardSummary.tasksDueToday} tasks due today.
+              You have {tasks.length} {tasks.length === 1 ? "task" : "tasks"} due today.
             </p>
             <p className="text-xs text-emerald-700">
               Stay on track! You&apos;ve got this! 💪

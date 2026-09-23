@@ -1,51 +1,135 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertCircle, BookOpen, CheckCircle2, Frown } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardContent } from "@/components/ui/card";
 import { ReportToolbar } from "@/components/shared/report-toolbar";
 import { WorkloadStatCard } from "@/components/workload/workload-stat-card";
 import { StressOverTimeCard } from "@/components/reports/stress-over-time-card";
 import { WorkloadOverTimeCard } from "@/components/reports/workload-over-time-card";
 import { StressVsWorkloadCard } from "@/components/reports/stress-vs-workload-card";
 import { InsightBanner } from "@/components/reports/insight-banner";
+import { CardSkeleton, StatGridSkeleton } from "@/components/shared/skeletons";
 import { useTasks } from "@/context/tasks-context";
-import { stressWorkloadTrend } from "@/lib/mock-data";
+import { useStressResults } from "@/context/stress-results-context";
+import { useWorkloadConfig } from "@/context/workload-config-context";
+import { getTodayIso } from "@/lib/date";
 import {
+  buildTrendPoints,
   getStressLabel,
   getStressSummary,
   getWorkloadSummary,
+  type TrendPoint,
 } from "@/lib/stress-trend";
 
-export default function GraphsReportsPage() {
-  const { tasks } = useTasks();
-  const [range, setRange] = useState("This Month");
+const RANGES = ["This Week", "This Month", "This Year"] as const;
+type Range = (typeof RANGES)[number];
 
-  const stressSummary = getStressSummary(stressWorkloadTrend);
-  const workloadSummary = getWorkloadSummary(stressWorkloadTrend);
-  const completed = tasks.filter((t) => t.status === "Completed").length;
-  const overdue = tasks.filter((t) => t.status === "Overdue").length;
+// Inclusive ISO date marking how far back the selected range reaches.
+function rangeStartIso(range: Range, todayIso: string): string {
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const start =
+    range === "This Week"
+      ? new Date(y, m - 1, d - 6)
+      : range === "This Month"
+        ? new Date(y, m - 1, 1)
+        : new Date(y, 0, 1);
+  const yyyy = start.getFullYear();
+  const mm = String(start.getMonth() + 1).padStart(2, "0");
+  const dd = String(start.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function buildInsight(points: TrendPoint[]): string {
+  if (points.length < 3) {
+    return "Keep checking in — once you have a few assessments logged, your stress and workload patterns will show up here.";
+  }
+
+  const busy = points.filter((p) => p.workload >= 60);
+  const calm = points.filter((p) => p.workload < 60);
+  if (busy.length === 0 || calm.length === 0) {
+    const summary = getStressSummary(points);
+    return `Your average stress this period is ${summary.average} out of 5 (${getStressLabel(
+      summary.average,
+    ).toLowerCase()}).`;
+  }
+
+  const avg = (list: TrendPoint[]) =>
+    list.reduce((sum, p) => sum + p.stress, 0) / list.length;
+  const busyAvg = avg(busy);
+  const calmAvg = avg(calm);
+  const delta = Math.round((busyAvg - calmAvg) * 10) / 10;
+
+  if (delta >= 0.3) {
+    return `Your stress runs about ${delta} points higher on days your workload is above 60% of capacity.`;
+  }
+  if (delta <= -0.3) {
+    return `Interestingly, your stress is lower on your busier days — a full schedule seems to suit you.`;
+  }
+  return "Your stress stays fairly steady regardless of how heavy your workload gets.";
+}
+
+export default function GraphsReportsPage() {
+  const { tasks, loading: tasksLoading } = useTasks();
+  const { history, loading: stressLoading } = useStressResults();
+  const { config, loading: configLoading } = useWorkloadConfig();
+  const [range, setRange] = useState<Range>("This Month");
+
+  const loading = tasksLoading || stressLoading || configLoading;
+
+  const todayIso = getTodayIso();
+  const startIso = rangeStartIso(range, todayIso);
+
+  const points = useMemo(() => {
+    const inRange = history.filter((r) => r.dateIso >= startIso && r.dateIso <= todayIso);
+    return buildTrendPoints(inRange, tasks, config.capacityMaxHours);
+  }, [history, tasks, config.capacityMaxHours, startIso, todayIso]);
+
+  const tasksInRange = tasks.filter((t) => t.dueDate >= startIso && t.dueDate <= todayIso);
+  const completed = tasksInRange.filter((t) => t.status === "Completed").length;
+  const overdue = tasksInRange.filter((t) => t.status === "Overdue").length;
+
+  const stressSummary = getStressSummary(points);
+  const workloadSummary = getWorkloadSummary(points);
+  const hasData = points.length > 0;
+
+  const header = (
+    <PageHeader
+      title="Stress & Workload Graphs"
+      subtitle="Visualize your trends and track your progress over time."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <StatGridSkeleton />
+        <CardSkeleton bodyClassName="h-64" />
+        <CardSkeleton bodyClassName="h-64" />
+        <CardSkeleton bodyClassName="h-64" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Stress & Workload Graphs"
-        subtitle="Visualize your trends and track your progress over time."
-      />
+      {header}
 
       <div className="flex justify-end">
         <ReportToolbar
           value={range}
-          onValueChange={setRange}
-          options={["This Week", "This Month", "This Year"]}
+          onValueChange={(value) => setRange(value as Range)}
+          options={[...RANGES]}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <WorkloadStatCard
           label="Average Stress Level"
-          value={`${stressSummary.average} / 5`}
-          sublabel={getStressLabel(stressSummary.average)}
+          value={hasData ? `${stressSummary.average} / 5` : "—"}
+          sublabel={hasData ? getStressLabel(stressSummary.average) : "No check-ins yet"}
           icon={Frown}
           iconWrapClassName="bg-violet-100"
           iconClassName="text-violet-600"
@@ -53,7 +137,7 @@ export default function GraphsReportsPage() {
         />
         <WorkloadStatCard
           label="Average Workload"
-          value={`${workloadSummary.average}%`}
+          value={hasData ? `${workloadSummary.average}%` : "—"}
           sublabel="of Capacity"
           icon={BookOpen}
           iconWrapClassName="bg-emerald-100"
@@ -63,7 +147,7 @@ export default function GraphsReportsPage() {
         <WorkloadStatCard
           label="Tasks Completed"
           value={completed}
-          sublabel="This Month"
+          sublabel={range}
           icon={CheckCircle2}
           iconWrapClassName="bg-amber-100"
           iconClassName="text-amber-600"
@@ -71,7 +155,7 @@ export default function GraphsReportsPage() {
         <WorkloadStatCard
           label="Overdue Tasks"
           value={overdue}
-          sublabel="This Month"
+          sublabel={range}
           icon={AlertCircle}
           iconWrapClassName="bg-rose-100"
           iconClassName="text-rose-600"
@@ -79,11 +163,25 @@ export default function GraphsReportsPage() {
         />
       </div>
 
-      <StressOverTimeCard data={stressWorkloadTrend} />
-      <WorkloadOverTimeCard data={stressWorkloadTrend} />
-      <StressVsWorkloadCard data={stressWorkloadTrend} />
+      {hasData ? (
+        <>
+          <StressOverTimeCard data={points} />
+          <WorkloadOverTimeCard data={points} />
+          <StressVsWorkloadCard data={points} />
+        </>
+      ) : (
+        <Card>
+          <CardContent className="px-5 py-12 text-center">
+            <p className="text-sm font-medium">No data for {range.toLowerCase()} yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your charts fill in as you complete stress assessments. Take one to
+              plot your first point.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
-      <InsightBanner message="Your stress tends to increase when your workload goes above 75% of your capacity." />
+      <InsightBanner message={buildInsight(points)} />
     </div>
   );
 }

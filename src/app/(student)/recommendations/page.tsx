@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { RecommendationTimeline } from "@/components/recommendations/recommendation-timeline";
+import { CardSkeleton } from "@/components/shared/skeletons";
 import { useTasks } from "@/context/tasks-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
 import { useStressResults } from "@/context/stress-results-context";
@@ -11,10 +12,12 @@ import { useRecommendationsConfig } from "@/context/recommendations-config-conte
 import { getActiveHours } from "@/lib/workload";
 
 export default function RecommendationsPage() {
-  const { tasks } = useTasks();
-  const { computeWorkloadLevel } = useWorkloadConfig();
-  const { latest } = useStressResults();
-  const { recommendations } = useRecommendationsConfig();
+  const { tasks, loading: tasksLoading } = useTasks();
+  const { computeWorkloadLevel, loading: configLoading } = useWorkloadConfig();
+  const { latest, loading: stressLoading } = useStressResults();
+  const { recommendations, loading: recsLoading } = useRecommendationsConfig();
+
+  const loading = tasksLoading || configLoading || stressLoading || recsLoading;
 
   const workloadLevel = computeWorkloadLevel(getActiveHours(tasks));
   const stressLevel = latest?.level ?? "Low";
@@ -29,12 +32,25 @@ export default function RecommendationsPage() {
       .sort((a, b) => a.order - b.order);
   }, [recommendations, workloadLevel, stressLevel]);
 
+  const header = (
+    <PageHeader
+      title="Recommendations"
+      subtitle="Personalized guidance from your adviser to help you manage workload and stress."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <CardSkeleton bodyClassName="h-72" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Recommendations"
-        subtitle="Personalized guidance from your adviser to help you manage workload and stress."
-      />
+      {header}
 
       <Card>
         <CardContent className="px-5 py-6">

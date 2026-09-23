@@ -9,8 +9,7 @@ import { StressCheckinCard } from "@/components/dashboard/stress-checkin-card";
 import { QuickActionsCard } from "@/components/dashboard/quick-actions-card";
 import { UpcomingDeadlinesCard } from "@/components/dashboard/upcoming-deadlines-card";
 import { ProgressCard } from "@/components/dashboard/progress-card";
-import { WorkloadGateBanner } from "@/components/dashboard/workload-gate-banner";
-import { dashboardSummary } from "@/lib/mock-data";
+import { CardSkeleton, StatGridSkeleton } from "@/components/shared/skeletons";
 import { useAuth } from "@/context/auth-context";
 import { useTasks } from "@/context/tasks-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
@@ -28,30 +27,65 @@ function getGreeting() {
 export default function DashboardPage() {
   const { currentUser } = useAuth();
   const firstName = currentUser?.name.split(" ")[0] ?? "there";
-  const { tasks } = useTasks();
-  const { computeWorkloadLevel, computeCapacityPercent } = useWorkloadConfig();
-  const { latest, hasCompletedOn } = useStressResults();
+  const { tasks, loading: tasksLoading } = useTasks();
+  const {
+    computeWorkloadLevel,
+    computeCapacityPercent,
+    loading: configLoading,
+  } = useWorkloadConfig();
+  const { history, latest, loading: stressLoading } = useStressResults();
 
+  const loading = tasksLoading || configLoading || stressLoading;
+  const todayIso = getTodayIso();
   const activeHours = getActiveHours(tasks);
   const workloadLevel = computeWorkloadLevel(activeHours);
   const capacityPercent = computeCapacityPercent(activeHours);
   const stressLevel = latest?.level ?? "Not Assessed";
-  const showWorkloadGate = workloadLevel === "High" && !hasCompletedOn(getTodayIso());
+
+  const tasksToday = tasks.filter((t) => t.dueDate === todayIso);
+  const tasksTodayCompleted = tasksToday.filter((t) => t.status === "Completed").length;
+  const openTasks = tasks.filter((t) => t.status !== "Completed");
+  const upcoming = [...openTasks]
+    .filter((t) => t.dueDate >= todayIso)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 3);
+  const scheduleToday = [...tasksToday].sort((a, b) => a.dueTime.localeCompare(b.dueTime));
+
+  const header = (
+    <PageHeader
+      title={`${getGreeting()}, ${firstName}! 👋`}
+      subtitle="Stay organized, balance your workload, and take care of your well-being."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <StatGridSkeleton />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <CardSkeleton bodyClassName="h-56" />
+          <CardSkeleton bodyClassName="h-56" />
+          <CardSkeleton bodyClassName="h-56" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <CardSkeleton bodyClassName="h-40" />
+          <CardSkeleton bodyClassName="h-40" />
+          <CardSkeleton bodyClassName="h-40" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={`${getGreeting()}, ${firstName}! 👋`}
-        subtitle="Stay organized, balance your workload, and take care of your well-being."
-      />
-
-      {showWorkloadGate ? <WorkloadGateBanner /> : null}
+      {header}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Tasks Today"
-          value={dashboardSummary.tasksToday}
-          sublabel={`${dashboardSummary.tasksTodayCompleted} Completed`}
+          value={tasksToday.length}
+          sublabel={`${tasksTodayCompleted} Completed`}
           icon={ClipboardList}
           cardClassName="bg-emerald-50"
           iconWrapClassName="bg-emerald-100"
@@ -59,8 +93,8 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Pending Tasks"
-          value={dashboardSummary.pendingTasks}
-          sublabel="Due Soon"
+          value={openTasks.length}
+          sublabel="Not yet completed"
           icon={Clock}
           cardClassName="bg-amber-50"
           iconWrapClassName="bg-amber-100"
@@ -89,14 +123,14 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <TodaysScheduleCard />
-        <TasksOverviewCard />
-        <StressCheckinCard />
+        <TodaysScheduleCard tasks={scheduleToday} />
+        <TasksOverviewCard tasks={tasks} />
+        <StressCheckinCard history={history} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <QuickActionsCard />
-        <UpcomingDeadlinesCard />
+        <UpcomingDeadlinesCard tasks={upcoming} />
         <ProgressCard />
       </div>
     </div>

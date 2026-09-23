@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { rowToStressResult, type StressResultRow } from "@/lib/supabase/mappers";
 import { useAuth } from "@/context/auth-context";
+import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
 import type { StressResult } from "@/types/stress-result";
 
 interface SubmitResultInput {
@@ -17,7 +18,7 @@ interface StressResultsContextValue {
   latest: StressResult | null;
   checkinsThisMonth: number;
   loading: boolean;
-  submitResult: (input: SubmitResultInput) => Promise<void>;
+  submitResult: (input: SubmitResultInput) => Promise<ActionResult>;
   hasCompletedOn: (dateIso: string) => boolean;
 }
 
@@ -26,24 +27,32 @@ const StressResultsContext = createContext<StressResultsContextValue | null>(nul
 export function StressResultsProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => getSupabaseClient(), []);
   const { currentUser } = useAuth();
-  const [rawHistory, setRawHistory] = useState<StressResult[]>([]);
-  const [rawLoading, setRawLoading] = useState(true);
+  // See tasks-context: the cache is tagged with its owner so switching
+  // accounts reads as loading rather than showing the last user's history.
+  const [cache, setCache] = useState<{ userId: string | null; history: StressResult[] }>({
+    userId: null,
+    history: [],
+  });
 
-  const history = useMemo(() => (currentUser ? rawHistory : []), [currentUser, rawHistory]);
-  const loading = useMemo(() => (currentUser ? rawLoading : false), [currentUser, rawLoading]);
+  const isCurrent = currentUser !== null && cache.userId === currentUser.id;
+  const history = useMemo(() => (isCurrent ? cache.history : []), [isCurrent, cache.history]);
+  const loading = currentUser !== null && !isCurrent;
 
   useEffect(() => {
     if (!currentUser) return;
     let active = true;
+    const userId = currentUser.id;
     supabase
       .from("stress_results")
       .select("*")
-      .eq("user_id", currentUser.id)
+      .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         if (!active) return;
-        setRawHistory((data ?? []).map((row) => rowToStressResult(row as StressResultRow)));
-        setRawLoading(false);
+        setCache({
+          userId,
+          history: (data ?? []).map((row) => rowToStressResult(row as StressResultRow)),
+        });
       });
     return () => {
       active = false;
@@ -51,8 +60,8 @@ export function StressResultsProvider({ children }: { children: React.ReactNode 
   }, [currentUser, supabase]);
 
   const submitResult = useCallback(
-    async ({ score, level, topStressors }: SubmitResultInput) => {
-      if (!currentUser) return;
+    async ({ score, level, topStressors }: SubmitResultInput): Promise<ActionResult> => {
+      if (!currentUser) return actionFailed("You're not signed in.");
       const { data, error } = await supabase
         .from("stress_results")
         .insert({
@@ -63,9 +72,12 @@ export function StressResultsProvider({ children }: { children: React.ReactNode 
         })
         .select()
         .single();
-      if (!error && data) {
-        setRawHistory((current) => [rowToStressResult(data as StressResultRow), ...current]);
-      }
+      if (error || !data) return actionFailed(error?.message);
+      setCache((current) => ({
+        ...current,
+        history: [rowToStressResult(data as StressResultRow), ...current.history],
+      }));
+      return ACTION_OK;
     },
     [supabase, currentUser],
   );

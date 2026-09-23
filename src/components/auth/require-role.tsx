@@ -3,12 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
+import { routeForUser } from "@/lib/auth-routes";
 import type { Role } from "@/types/auth";
-
-const ROLE_HOME: Record<Role, string> = {
-  student: "/dashboard",
-  adviser: "/admin/groups",
-};
 
 export function RequireRole({
   role,
@@ -18,20 +14,17 @@ export function RequireRole({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const { isAuthenticated, role: currentRole, isLoading } = useAuth();
+  const { currentUser, isAuthenticated, awaitingApproval, role: currentRole, isLoading } =
+    useAuth();
+
+  const allowed = isAuthenticated && !awaitingApproval && currentRole === role;
 
   useEffect(() => {
-    if (isLoading) return;
-    if (!isAuthenticated) {
-      router.replace("/signin");
-      return;
-    }
-    if (currentRole !== role) {
-      router.replace(ROLE_HOME[currentRole ?? "student"]);
-    }
-  }, [isLoading, isAuthenticated, currentRole, role, router]);
+    if (isLoading || allowed) return;
+    router.replace(routeForUser(currentUser));
+  }, [isLoading, allowed, currentUser, router]);
 
-  if (isLoading || !isAuthenticated || currentRole !== role) {
+  if (!allowed) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-slate-50">
         <p className="text-sm text-muted-foreground">Loading...</p>

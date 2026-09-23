@@ -5,7 +5,7 @@ import type { StressQuestion } from "@/types/stress-config";
 import type { WorkloadConfig } from "@/types/workload-config";
 import type { RecommendationCondition, RecommendationNode } from "@/types/recommendation";
 import type { Group } from "@/types/group";
-import type { AppUser, Role } from "@/types/auth";
+import type { AccountStatus, AppUser, Role } from "@/types/auth";
 
 export interface TaskRow {
   id: string;
@@ -181,12 +181,14 @@ export interface ProfileRow {
   name: string;
   email: string;
   role: Role;
+  status: AccountStatus;
   avatar_initials: string;
   group_id: string | null;
   track: string | null;
   grade_section: string | null;
   bio: string | null;
   member_since: string | null;
+  created_at: string;
 }
 
 export function rowToAppUser(row: ProfileRow): AppUser {
@@ -195,6 +197,7 @@ export function rowToAppUser(row: ProfileRow): AppUser {
     name: row.name,
     email: row.email,
     role: row.role,
+    status: row.status,
     avatarInitials: row.avatar_initials,
   };
 }

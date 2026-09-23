@@ -3,19 +3,27 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { rowToGroup, type GroupRow } from "@/lib/supabase/mappers";
+import { rowToGroup, type GroupRow, type ProfileRow } from "@/lib/supabase/mappers";
 import { useAuth } from "@/context/auth-context";
 import { useWorkloadConfig, type WorkloadLevel } from "@/context/workload-config-context";
+import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
 import type { Group, StudentRecord } from "@/types/group";
 
 interface GroupsContextValue {
   groups: Group[];
+  /** Every student account, in any status. */
   students: StudentRecord[];
+  /** Only approved students — the ones who can actually be put in a section. */
+  approvedStudents: StudentRecord[];
   loading: boolean;
-  addGroup: (name: string) => void;
-  renameGroup: (id: string, name: string) => void;
-  deleteGroup: (id: string) => void;
-  moveStudent: (studentId: string, groupId: string) => void;
+  addGroup: (name: string) => Promise<ActionResult>;
+  renameGroup: (id: string, name: string) => Promise<ActionResult>;
+  deleteGroup: (id: string) => Promise<ActionResult>;
+  assignGroup: (studentId: string, groupId: string | null) => Promise<ActionResult>;
+  approveStudent: (studentId: string) => Promise<ActionResult>;
+  blockStudent: (studentId: string) => Promise<ActionResult>;
+  unblockStudent: (studentId: string) => Promise<ActionResult>;
+  rejectStudent: (studentId: string) => Promise<ActionResult>;
 }
 
 const GroupsContext = createContext<GroupsContextValue | null>(null);
@@ -59,48 +67,79 @@ async function fetchGroupsAndStudents(
     }
   }
 
-  const students: StudentRecord[] = (profilesRes.data ?? []).map((p) => ({
-    id: p.id,
-    name: p.name,
-    avatarInitials: p.avatar_initials,
-    groupId: p.group_id ?? "",
-    workloadLevel: computeWorkloadLevel(activeHoursByUser.get(p.id) ?? 0),
-    stressLevel: latestStressByUser.get(p.id) ?? "Low",
-    tasksPending: pendingByUser.get(p.id) ?? 0,
-  }));
+  const students: StudentRecord[] = ((profilesRes.data ?? []) as ProfileRow[])
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      avatarInitials: p.avatar_initials,
+      groupId: p.group_id,
+      status: p.status,
+      registeredOn: p.created_at,
+      workloadLevel: computeWorkloadLevel(activeHoursByUser.get(p.id) ?? 0),
+      stressLevel: latestStressByUser.get(p.id) ?? "Low",
+      tasksPending: pendingByUser.get(p.id) ?? 0,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return { groups, students };
 }
 
+// Deleting an account has to go through the server: removing the auth.users
+// row needs the service-role key, which must never reach the browser.
+async function deleteStudentAccount(
+  supabase: SupabaseClient,
+  studentId: string,
+): Promise<ActionResult> {
+  const { data } = await supabase.auth.getSession();
+  const accessToken = data.session?.access_token;
+  if (!accessToken) return { ok: false, error: "Your session expired. Sign in again." };
+
+  const response = await fetch("/api/admin/students/reject", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ studentId }),
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    return { ok: false, error: body?.error ?? "Could not delete the account." };
+  }
+  return { ok: true };
+}
+
 export function GroupsProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => getSupabaseClient(), []);
-  const { isAuthenticated } = useAuth();
+  const { currentUser } = useAuth();
   const { computeWorkloadLevel } = useWorkloadConfig();
+  // Tagged with the viewer it was fetched for — an adviser sees a roster
+  // shaped by their own RLS access, so a different account must refetch
+  // rather than inherit what the last one saw.
   const [rawGroups, setRawGroups] = useState<Group[]>([]);
   const [rawStudents, setRawStudents] = useState<StudentRecord[]>([]);
-  const [rawLoading, setRawLoading] = useState(true);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
-  const groups = useMemo(
-    () => (isAuthenticated ? rawGroups : []),
-    [isAuthenticated, rawGroups],
+  const isCurrent = currentUser !== null && loadedFor === currentUser.id;
+  const groups = useMemo(() => (isCurrent ? rawGroups : []), [isCurrent, rawGroups]);
+  const students = useMemo(() => (isCurrent ? rawStudents : []), [isCurrent, rawStudents]);
+  const approvedStudents = useMemo(
+    () => students.filter((s) => s.status === "approved"),
+    [students],
   );
-  const students = useMemo(
-    () => (isAuthenticated ? rawStudents : []),
-    [isAuthenticated, rawStudents],
-  );
-  const loading = useMemo(
-    () => (isAuthenticated ? rawLoading : false),
-    [isAuthenticated, rawLoading],
-  );
+  const loading = currentUser !== null && !isCurrent;
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!currentUser) return;
+    const userId = currentUser.id;
     fetchGroupsAndStudents(supabase, computeWorkloadLevel).then((result) => {
       setRawGroups(result.groups);
       setRawStudents(result.students);
-      setRawLoading(false);
+      setLoadedFor(userId);
     });
-  }, [isAuthenticated, supabase, computeWorkloadLevel]);
+  }, [currentUser, supabase, computeWorkloadLevel]);
 
   const refetch = useCallback(async () => {
     const result = await fetchGroupsAndStudents(supabase, computeWorkloadLevel);
@@ -109,64 +148,149 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   }, [supabase, computeWorkloadLevel]);
 
   const addGroup = useCallback(
-    (name: string) => {
+    async (name: string): Promise<ActionResult> => {
       const trimmed = name.trim();
-      if (!trimmed) return;
-      supabase
-        .from("groups")
-        .insert({ name: trimmed })
-        .then(() => refetch());
+      if (!trimmed) return actionFailed("Give the group a name.");
+      const { error } = await supabase.from("groups").insert({ name: trimmed });
+      if (error) return actionFailed(error.message);
+      await refetch();
+      return ACTION_OK;
     },
     [supabase, refetch],
   );
 
   const renameGroup = useCallback(
-    (id: string, name: string) => {
+    async (id: string, name: string): Promise<ActionResult> => {
       const trimmed = name.trim();
-      if (!trimmed) return;
-      setRawGroups((current) => current.map((g) => (g.id === id ? { ...g, name: trimmed } : g)));
-      supabase
+      if (!trimmed) return actionFailed("Give the group a name.");
+      const { error } = await supabase
         .from("groups")
         .update({ name: trimmed })
-        .eq("id", id)
-        .then(undefined, () => {});
+        .eq("id", id);
+      if (error) return actionFailed(error.message);
+      setRawGroups((current) => current.map((g) => (g.id === id ? { ...g, name: trimmed } : g)));
+      return ACTION_OK;
     },
     [supabase],
   );
 
   const deleteGroup = useCallback(
-    (id: string) => {
-      const unassigned = rawGroups.find((g) => g.name === "Unassigned");
-      if (unassigned && unassigned.id === id) return;
+    async (id: string): Promise<ActionResult> => {
+      // Members fall back to unassigned rather than disappearing with the group.
+      const { error: detachError } = await supabase
+        .from("profiles")
+        .update({ group_id: null })
+        .eq("group_id", id);
+      if (detachError) return actionFailed(detachError.message);
 
-      (async () => {
-        if (unassigned) {
-          await supabase.from("profiles").update({ group_id: unassigned.id }).eq("group_id", id);
-        }
-        await supabase.from("groups").delete().eq("id", id);
-        await refetch();
-      })();
+      const { error } = await supabase.from("groups").delete().eq("id", id);
+      if (error) return actionFailed(error.message);
+      await refetch();
+      return ACTION_OK;
     },
-    [supabase, rawGroups, refetch],
+    [supabase, refetch],
   );
 
-  const moveStudent = useCallback(
-    (studentId: string, groupId: string) => {
+  const assignGroup = useCallback(
+    async (studentId: string, groupId: string | null): Promise<ActionResult> => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ group_id: groupId })
+        .eq("id", studentId);
+      if (error) return actionFailed(error.message);
       setRawStudents((current) =>
         current.map((s) => (s.id === studentId ? { ...s, groupId } : s)),
       );
-      supabase
+      return ACTION_OK;
+    },
+    [supabase],
+  );
+
+  const setStatus = useCallback(
+    async (studentId: string, status: StudentRecord["status"]): Promise<ActionResult> => {
+      const { error } = await supabase
         .from("profiles")
-        .update({ group_id: groupId })
-        .eq("id", studentId)
-        .then(undefined, () => {});
+        .update({ status })
+        .eq("id", studentId);
+      if (error) return { ok: false, error: error.message };
+      setRawStudents((current) =>
+        current.map((s) => (s.id === studentId ? { ...s, status } : s)),
+      );
+      return { ok: true };
+    },
+    [supabase],
+  );
+
+  const approveStudent = useCallback(
+    async (studentId: string) => {
+      const result = await setStatus(studentId, "approved");
+      if (!result.ok) return result;
+      // Best-effort welcome notification; approval itself already succeeded,
+      // so a failure here shouldn't read as the approval failing.
+      await supabase.from("notifications").insert({
+        user_id: studentId,
+        type: "system",
+        title: "Your account was approved",
+        description: "Welcome! You can now start adding tasks and tracking your workload.",
+        href: "/dashboard",
+        dedupe_key: "system:approved",
+      });
+      return result;
+    },
+    [setStatus, supabase],
+  );
+
+  const blockStudent = useCallback(
+    (studentId: string) => setStatus(studentId, "blocked"),
+    [setStatus],
+  );
+
+  // Back to pending, not straight to approved — unblocking is "let them be
+  // considered again", which the adviser then confirms.
+  const unblockStudent = useCallback(
+    (studentId: string) => setStatus(studentId, "pending"),
+    [setStatus],
+  );
+
+  const rejectStudent = useCallback(
+    async (studentId: string): Promise<ActionResult> => {
+      const result = await deleteStudentAccount(supabase, studentId);
+      if (!result.ok) return result;
+      setRawStudents((current) => current.filter((s) => s.id !== studentId));
+      return result;
     },
     [supabase],
   );
 
   const value = useMemo(
-    () => ({ groups, students, loading, addGroup, renameGroup, deleteGroup, moveStudent }),
-    [groups, students, loading, addGroup, renameGroup, deleteGroup, moveStudent],
+    () => ({
+      groups,
+      students,
+      approvedStudents,
+      loading,
+      addGroup,
+      renameGroup,
+      deleteGroup,
+      assignGroup,
+      approveStudent,
+      blockStudent,
+      unblockStudent,
+      rejectStudent,
+    }),
+    [
+      groups,
+      students,
+      approvedStudents,
+      loading,
+      addGroup,
+      renameGroup,
+      deleteGroup,
+      assignGroup,
+      approveStudent,
+      blockStudent,
+      unblockStudent,
+      rejectStudent,
+    ],
   );
 
   return <GroupsContext.Provider value={value}>{children}</GroupsContext.Provider>;

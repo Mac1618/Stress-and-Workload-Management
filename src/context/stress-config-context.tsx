@@ -7,6 +7,7 @@ import {
   type StressQuestionRow,
 } from "@/lib/supabase/mappers";
 import { DEFAULT_STRESS_CONFIG } from "@/lib/stress-config-defaults";
+import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
 import type { StressConfig, StressQuestion, StressThresholds } from "@/types/stress-config";
 
 export type StressLevel = "Low" | "Medium" | "High";
@@ -14,10 +15,12 @@ export type StressLevel = "Low" | "Medium" | "High";
 interface StressConfigContextValue {
   config: StressConfig;
   loading: boolean;
-  updateThresholds: (thresholds: StressThresholds) => void;
-  addQuestion: (text: string, points: number) => void;
-  updateQuestion: (id: string, updates: Partial<Omit<StressQuestion, "id">>) => void;
-  removeQuestion: (id: string) => void;
+  updateThresholds: (thresholds: StressThresholds) => Promise<ActionResult>;
+  addQuestion: (text: string, points: number) => Promise<ActionResult>;
+  /** Local-only edit so typing stays instant; pair with saveQuestion on blur. */
+  editQuestion: (id: string, updates: Partial<Omit<StressQuestion, "id">>) => void;
+  saveQuestion: (id: string) => Promise<ActionResult>;
+  removeQuestion: (id: string) => Promise<ActionResult>;
   computeStressLevel: (score: number) => StressLevel;
   totalPoints: number;
 }
@@ -48,75 +51,91 @@ export function StressConfigProvider({ children }: { children: React.ReactNode }
   }, [supabase]);
 
   const updateThresholds = useCallback(
-    (thresholds: StressThresholds) => {
+    async (thresholds: StressThresholds): Promise<ActionResult> => {
       if (
         thresholds.lowMax <= 0 ||
         thresholds.mediumMax <= thresholds.lowMax ||
         thresholds.mediumMax >= 100
       ) {
-        return;
+        return actionFailed(
+          "Low max must be positive, and Medium max must be greater than Low but less than 100.",
+        );
       }
-      setConfig((current) => ({ ...current, thresholds }));
-      supabase
+      const { error } = await supabase
         .from("stress_config")
         .update({ low_max: thresholds.lowMax, medium_max: thresholds.mediumMax })
-        .eq("id", 1)
-        .then(undefined, () => {});
+        .eq("id", 1);
+      if (error) return actionFailed(error.message);
+      setConfig((current) => ({ ...current, thresholds }));
+      return ACTION_OK;
     },
     [supabase],
   );
 
   const addQuestion = useCallback(
-    (text: string, points: number) => {
+    async (text: string, points: number): Promise<ActionResult> => {
       const trimmed = text.trim();
-      if (!trimmed || points <= 0) return;
-      supabase
+      if (!trimmed || points <= 0) {
+        return actionFailed("Enter a question and a points value above zero.");
+      }
+      const { data, error } = await supabase
         .from("stress_questions")
         .insert({ text: trimmed, points, sort_order: config.questions.length })
         .select()
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            setConfig((current) => ({
-              ...current,
-              questions: [...current.questions, rowToStressQuestion(data as StressQuestionRow)],
-            }));
-          }
-        });
+        .single();
+      if (error || !data) return actionFailed(error?.message);
+      setConfig((current) => ({
+        ...current,
+        questions: [...current.questions, rowToStressQuestion(data as StressQuestionRow)],
+      }));
+      return ACTION_OK;
     },
     [supabase, config.questions.length],
   );
 
-  const updateQuestion = useCallback(
+  // Typing shouldn't issue one UPDATE per character, so editing is local and
+  // the write happens when the field loses focus.
+  const editQuestion = useCallback(
     (id: string, updates: Partial<Omit<StressQuestion, "id">>) => {
       setConfig((current) => ({
         ...current,
         questions: current.questions.map((q) => (q.id === id ? { ...q, ...updates } : q)),
       }));
-      const payload: Record<string, string | number> = {};
-      if (updates.text !== undefined) payload.text = updates.text;
-      if (updates.points !== undefined) payload.points = updates.points;
-      supabase
-        .from("stress_questions")
-        .update(payload)
-        .eq("id", id)
-        .then(undefined, () => {});
     },
-    [supabase],
+    [],
+  );
+
+  const saveQuestion = useCallback(
+    async (id: string): Promise<ActionResult> => {
+      const question = config.questions.find((q) => q.id === id);
+      if (!question) return actionFailed("That question no longer exists.");
+      if (!question.text.trim() || question.points <= 0) {
+        return actionFailed("A question needs text and a points value above zero.");
+      }
+      const { error } = await supabase
+        .from("stress_questions")
+        .update({ text: question.text, points: question.points })
+        .eq("id", id);
+      if (error) return actionFailed(error.message);
+      return ACTION_OK;
+    },
+    [supabase, config.questions],
   );
 
   const removeQuestion = useCallback(
-    (id: string) => {
-      setConfig((current) => {
-        if (current.questions.length <= 1) return current;
-        return {
-          ...current,
-          questions: current.questions.filter((q) => q.id !== id),
-        };
-      });
-      supabase.from("stress_questions").delete().eq("id", id).then(undefined, () => {});
+    async (id: string): Promise<ActionResult> => {
+      if (config.questions.length <= 1) {
+        return actionFailed("Keep at least one question in the assessment.");
+      }
+      const { error } = await supabase.from("stress_questions").delete().eq("id", id);
+      if (error) return actionFailed(error.message);
+      setConfig((current) => ({
+        ...current,
+        questions: current.questions.filter((q) => q.id !== id),
+      }));
+      return ACTION_OK;
     },
-    [supabase],
+    [supabase, config.questions.length],
   );
 
   const computeStressLevel = useCallback(
@@ -139,7 +158,8 @@ export function StressConfigProvider({ children }: { children: React.ReactNode }
       loading,
       updateThresholds,
       addQuestion,
-      updateQuestion,
+      editQuestion,
+      saveQuestion,
       removeQuestion,
       computeStressLevel,
       totalPoints,
@@ -149,7 +169,8 @@ export function StressConfigProvider({ children }: { children: React.ReactNode }
       loading,
       updateThresholds,
       addQuestion,
-      updateQuestion,
+      editQuestion,
+      saveQuestion,
       removeQuestion,
       computeStressLevel,
       totalPoints,

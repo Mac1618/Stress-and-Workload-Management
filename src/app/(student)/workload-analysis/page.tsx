@@ -9,6 +9,7 @@ import { LegendDonutCard } from "@/components/workload/legend-donut-card";
 import { WorkloadByDayCard } from "@/components/workload/workload-by-day-card";
 import { ProductivityInsightsCard } from "@/components/workload/productivity-insights-card";
 import { InsightsSummaryCard } from "@/components/workload/insights-summary-card";
+import { CardSkeleton, StatGridSkeleton } from "@/components/shared/skeletons";
 import { useTasks } from "@/context/tasks-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
 import {
@@ -19,9 +20,15 @@ import {
 } from "@/lib/workload";
 
 export default function WorkloadAnalysisPage() {
-  const { tasks } = useTasks();
-  const { computeWorkloadLevel, computeCapacityPercent } = useWorkloadConfig();
+  const { tasks, loading: tasksLoading } = useTasks();
+  const {
+    computeWorkloadLevel,
+    computeCapacityPercent,
+    loading: configLoading,
+  } = useWorkloadConfig();
   const [range, setRange] = useState("This Week");
+
+  const loading = tasksLoading || configLoading;
 
   const total = tasks.length;
   const completed = tasks.filter((t) => t.status === "Completed").length;
@@ -44,12 +51,37 @@ export default function WorkloadAnalysisPage() {
   const workloadLevel = computeWorkloadLevel(activeHours);
   const capacityPercent = computeCapacityPercent(activeHours);
 
+  const header = (
+    <PageHeader
+      title="Workload Analysis"
+      subtitle="Overview of your academic workload and productivity."
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <StatGridSkeleton />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CardSkeleton bodyClassName="h-40" />
+          <CardSkeleton bodyClassName="h-40" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CardSkeleton bodyClassName="h-56" />
+          <CardSkeleton bodyClassName="h-56" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CardSkeleton bodyClassName="h-32" />
+          <CardSkeleton bodyClassName="h-32" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Workload Analysis"
-        subtitle="Overview of your academic workload and productivity."
-      />
+      {header}
 
       <div className="flex justify-end">
         <ReportToolbar

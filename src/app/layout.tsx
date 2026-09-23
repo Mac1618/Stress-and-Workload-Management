@@ -25,8 +25,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {isSupabaseConfigured ? (
             <AuthProvider>
               <TasksProvider>
-                <NotificationsProvider>
-                  <StressResultsProvider>
+                <StressResultsProvider>
+                  {/* NotificationsProvider sits inside Tasks and StressResults:
+                      it derives "due soon" / "overdue" / "high stress" alerts
+                      from both. */}
+                  <NotificationsProvider>
                     {/* WorkloadConfigProvider wraps GroupsProvider: Groups
                         reuses computeWorkloadLevel to show live roster stats. */}
                     <WorkloadConfigProvider>
@@ -38,8 +41,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                         </StressConfigProvider>
                       </GroupsProvider>
                     </WorkloadConfigProvider>
-                  </StressResultsProvider>
-                </NotificationsProvider>
+                  </NotificationsProvider>
+                </StressResultsProvider>
               </TasksProvider>
             </AuthProvider>
           ) : (

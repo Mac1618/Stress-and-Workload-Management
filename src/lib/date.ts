@@ -1,6 +1,3 @@
-// Real "today" helpers — replace the old fixed mock date (mock-data.ts's
-// `today`) now that data is real and tied to actual timestamps.
-
 export function getTodayIso(): string {
   const now = new Date();
   const yyyy = now.getFullYear();

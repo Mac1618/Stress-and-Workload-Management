@@ -60,6 +60,18 @@ export function LevelBadge({ level }: { level: "Low" | "Medium" | "High" }) {
   );
 }
 
+/** Stress from a student's latest check-in, or "No check-in" when there isn't one. */
+export function StressBadge({ level }: { level: "Low" | "Medium" | "High" | "None" }) {
+  if (level === "None") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+        No check-in
+      </span>
+    );
+  }
+  return <LevelBadge level={level} />;
+}
+
 const accountStatusStyles: Record<AccountStatus, string> = {
   pending: "bg-amber-100 text-amber-700",
   approved: "bg-emerald-100 text-emerald-700",

@@ -211,7 +211,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   const addGroup = useCallback(
     async (name: string, gradeLevel: GradeLevel): Promise<ActionResult> => {
       const trimmed = name.trim();
-      if (!trimmed) return actionFailed("Give the group a name.");
+      if (!trimmed) return actionFailed("Give the section a name.");
       const { error } = await supabase
         .from("groups")
         .insert({ name: trimmed, grade_level: gradeLevel });
@@ -227,7 +227,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   const updateGroup = useCallback(
     async (id: string, name: string, gradeLevel: GradeLevel | null): Promise<ActionResult> => {
       const trimmed = name.trim();
-      if (!trimmed) return actionFailed("Give the group a name.");
+      if (!trimmed) return actionFailed("Give the section a name.");
       const { error } = await supabase
         .from("groups")
         .update({ name: trimmed, grade_level: gradeLevel })

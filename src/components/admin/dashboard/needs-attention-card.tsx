@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { LevelBadge } from "@/components/shared/badges";
+import { LevelBadge, StressBadge } from "@/components/shared/badges";
 import { stressLevelOf } from "@/lib/adviser-dashboard";
 import type { StudentRecord } from "@/types/group";
 
@@ -22,7 +22,7 @@ export function NeedsAttentionCard({ students, sectionLabelOf }: NeedsAttentionC
         <CardDescription>High stress, high workload, or overdue tasks — worst first.</CardDescription>
         <CardAction>
           <Link href="/admin/groups" className="text-sm font-medium text-primary hover:underline">
-            Groups
+            Grade and Section
           </Link>
         </CardAction>
       </CardHeader>
@@ -50,14 +50,7 @@ export function NeedsAttentionCard({ students, sectionLabelOf }: NeedsAttentionC
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
-                      Stress
-                      {stress === "None" ? (
-                        <span className="rounded-full bg-muted px-2.5 py-1 font-semibold">
-                          No check-in
-                        </span>
-                      ) : (
-                        <LevelBadge level={stress} />
-                      )}
+                      Stress <StressBadge level={stress} />
                     </span>
                     <span className="flex items-center gap-1">
                       Workload <LevelBadge level={student.workloadLevel} />

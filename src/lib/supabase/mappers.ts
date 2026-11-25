@@ -170,10 +170,11 @@ export function rowToRecommendation(row: RecommendationRow): RecommendationNode 
 export interface GroupRow {
   id: string;
   name: string;
+  grade_level: number | null;
 }
 
 export function rowToGroup(row: GroupRow): Group {
-  return { id: row.id, name: row.name };
+  return { id: row.id, name: row.name, gradeLevel: row.grade_level };
 }
 
 export interface ProfileRow {

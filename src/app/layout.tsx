@@ -9,11 +9,12 @@ import { WorkloadConfigProvider } from "@/context/workload-config-context";
 import { GroupsProvider } from "@/context/groups-context";
 import { StressConfigProvider } from "@/context/stress-config-context";
 import { RecommendationsConfigProvider } from "@/context/recommendations-config-context";
+import { APP_NAME } from "@/lib/labels";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
 import { SupabaseSetupNotice } from "@/components/setup/supabase-setup-notice";
 
 export const metadata: Metadata = {
-  title: "Grade 12 Workload & Stress Tracking System",
+  title: APP_NAME,
   description: "Track, manage, and stay on top of academic workload and stress.",
 };
 

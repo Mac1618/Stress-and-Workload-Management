@@ -7,6 +7,7 @@ import { rowToGroup, type GroupRow, type ProfileRow } from "@/lib/supabase/mappe
 import { useAuth } from "@/context/auth-context";
 import { useWorkloadConfig, type WorkloadLevel } from "@/context/workload-config-context";
 import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
+import type { GradeLevel } from "@/lib/labels";
 import type { Group, StudentRecord } from "@/types/group";
 
 interface GroupsContextValue {
@@ -15,9 +16,11 @@ interface GroupsContextValue {
   students: StudentRecord[];
   /** Only approved students — the ones who can actually be put in a section. */
   approvedStudents: StudentRecord[];
+  /** The signed-in student's section; null for advisers, unassigned students, and while loading. */
+  currentUserGroup: Group | null;
   loading: boolean;
-  addGroup: (name: string) => Promise<ActionResult>;
-  renameGroup: (id: string, name: string) => Promise<ActionResult>;
+  addGroup: (name: string, gradeLevel: GradeLevel) => Promise<ActionResult>;
+  updateGroup: (id: string, name: string, gradeLevel: GradeLevel | null) => Promise<ActionResult>;
   deleteGroup: (id: string) => Promise<ActionResult>;
   assignGroup: (studentId: string, groupId: string | null) => Promise<ActionResult>;
   approveStudent: (studentId: string) => Promise<ActionResult>;
@@ -37,7 +40,11 @@ async function fetchGroupsAndStudents(
   computeWorkloadLevel: (activeHours: number) => WorkloadLevel,
 ): Promise<{ groups: Group[]; students: StudentRecord[] }> {
   const [groupsRes, profilesRes, tasksRes, stressRes] = await Promise.all([
-    supabase.from("groups").select("*").order("name"),
+    supabase
+      .from("groups")
+      .select("*")
+      .order("grade_level", { ascending: true, nullsFirst: false })
+      .order("name"),
     supabase.from("profiles").select("*").eq("role", "student"),
     supabase.from("tasks").select("user_id, status, estimated_hours"),
     supabase
@@ -130,6 +137,10 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
     [students],
   );
   const loading = currentUser !== null && !isCurrent;
+  const currentUserGroup = useMemo(() => {
+    const groupId = students.find((s) => s.id === currentUser?.id)?.groupId;
+    return groups.find((g) => g.id === groupId) ?? null;
+  }, [students, groups, currentUser]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -148,10 +159,12 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   }, [supabase, computeWorkloadLevel]);
 
   const addGroup = useCallback(
-    async (name: string): Promise<ActionResult> => {
+    async (name: string, gradeLevel: GradeLevel): Promise<ActionResult> => {
       const trimmed = name.trim();
       if (!trimmed) return actionFailed("Give the group a name.");
-      const { error } = await supabase.from("groups").insert({ name: trimmed });
+      const { error } = await supabase
+        .from("groups")
+        .insert({ name: trimmed, grade_level: gradeLevel });
       if (error) return actionFailed(error.message);
       await refetch();
       return ACTION_OK;
@@ -159,19 +172,21 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
     [supabase, refetch],
   );
 
-  const renameGroup = useCallback(
-    async (id: string, name: string): Promise<ActionResult> => {
+  // Refetch rather than patch locally: a grade change moves the section in
+  // the grade-then-name ordering.
+  const updateGroup = useCallback(
+    async (id: string, name: string, gradeLevel: GradeLevel | null): Promise<ActionResult> => {
       const trimmed = name.trim();
       if (!trimmed) return actionFailed("Give the group a name.");
       const { error } = await supabase
         .from("groups")
-        .update({ name: trimmed })
+        .update({ name: trimmed, grade_level: gradeLevel })
         .eq("id", id);
       if (error) return actionFailed(error.message);
-      setRawGroups((current) => current.map((g) => (g.id === id ? { ...g, name: trimmed } : g)));
+      await refetch();
       return ACTION_OK;
     },
-    [supabase],
+    [supabase, refetch],
   );
 
   const deleteGroup = useCallback(
@@ -267,9 +282,10 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
       groups,
       students,
       approvedStudents,
+      currentUserGroup,
       loading,
       addGroup,
-      renameGroup,
+      updateGroup,
       deleteGroup,
       assignGroup,
       approveStudent,
@@ -281,9 +297,10 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
       groups,
       students,
       approvedStudents,
+      currentUserGroup,
       loading,
       addGroup,
-      renameGroup,
+      updateGroup,
       deleteGroup,
       assignGroup,
       approveStudent,

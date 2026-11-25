@@ -1,4 +1,4 @@
--- Grade 12 Workload & Stress Tracking System — initial schema
+-- Workload & Stress Tracking System — initial schema
 -- Run this in the Supabase SQL Editor. See SUPABASE_SETUP.md for the full walkthrough.
 
 create extension if not exists pgcrypto;

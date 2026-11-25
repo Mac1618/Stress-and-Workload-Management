@@ -76,10 +76,18 @@ instead of crashing. Follow these steps in order.
    "Unassigned" placeholder group. It's safe to re-run, and it grandfathers
    every account that already exists in as `approved`.
 4. Open another **New query**, paste in the entire contents of
+   [`supabase/migrations/0003_group_grade_level.sql`](./supabase/migrations/0003_group_grade_level.sql),
+   and click **Run**. This adds a grade (7–12) to each section and converts
+   any existing section named "Grade N - X" into grade N with the name X.
+   It's safe to re-run.
+5. Open another **New query**, paste in the entire contents of
    [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
    the workload/stress config defaults, the 10 stress questions, the 8
-   recommendations, and the 3 default groups (GAS/STEM/HUMSS) — everything the
-   app expects to already exist.
+   recommendations, and 3 sample Grade 7 sections (Sampaguita, Rizal,
+   Mabini) — everything the app expects to already exist.
+
+> **Already set up before grades were added?** You only need step 4: run
+> `0003_group_grade_level.sql` once, before starting the updated app.
 
 ## 4. Create the two demo accounts
 

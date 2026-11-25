@@ -9,6 +9,7 @@ import { StudentRosterTable } from "@/components/admin/student-roster-table";
 import { UnassignedStudentsCard } from "@/components/admin/unassigned-students-card";
 import { CardSkeleton } from "@/components/shared/skeletons";
 import { useGroups } from "@/context/groups-context";
+import { formatSectionLabel } from "@/lib/labels";
 
 export default function AdminGroupsPage() {
   const {
@@ -16,7 +17,7 @@ export default function AdminGroupsPage() {
     approvedStudents,
     loading,
     addGroup,
-    renameGroup,
+    updateGroup,
     deleteGroup,
     assignGroup,
   } = useGroups();
@@ -38,6 +39,7 @@ export default function AdminGroupsPage() {
   const studentsInGroup = approvedStudents.filter((s) => s.groupId === selectedGroupId);
   const unassignedStudents = approvedStudents.filter((s) => !s.groupId);
   const selectedGroup = groups.find((g) => g.id === selectedGroupId);
+  const selectedGroupLabel = selectedGroup ? formatSectionLabel(selectedGroup) : null;
 
   const header = (
     <PageHeader
@@ -78,7 +80,7 @@ export default function AdminGroupsPage() {
                 memberCounts={memberCounts}
                 onSelect={setSelectedGroupIdState}
                 onAdd={addGroup}
-                onRename={renameGroup}
+                onUpdate={updateGroup}
                 onDelete={async (id) => {
                   const result = await deleteGroup(id);
                   if (result.ok && id === selectedGroupId) setSelectedGroupIdState("");
@@ -90,7 +92,7 @@ export default function AdminGroupsPage() {
 
           <UnassignedStudentsCard
             students={unassignedStudents}
-            targetGroupName={selectedGroup?.name ?? null}
+            targetGroupName={selectedGroupLabel}
             onAssign={(studentId) =>
               assignGroup(studentId, selectedGroupId || null)
             }
@@ -100,7 +102,7 @@ export default function AdminGroupsPage() {
         <Card className="gap-3">
           <CardHeader>
             <CardTitle className="text-base">
-              {selectedGroup?.name ?? "Select a group"}
+              {selectedGroupLabel ?? "Select a group"}
             </CardTitle>
           </CardHeader>
           <CardContent>

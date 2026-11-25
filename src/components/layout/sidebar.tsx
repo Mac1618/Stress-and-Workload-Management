@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useNotifications } from "@/context/notifications-context";
 import { useAuth } from "@/context/auth-context";
 import type { NavItem } from "@/lib/nav-items";
+import { useBrandLabel } from "@/components/layout/use-brand-label";
 
 const footerTips: Record<string, string> = {
   "/dashboard": "Small progress everyday leads to big results.",
@@ -15,13 +16,17 @@ const footerTips: Record<string, string> = {
 const defaultFooterTip = "Small steps today, big strength tomorrow.";
 
 export function SidebarBrand() {
+  const label = useBrandLabel();
   return (
     <div className="flex items-center gap-3 px-5 py-5">
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15">
         <GraduationCap className="h-5 w-5 text-emerald-400" />
       </div>
-      <div className="leading-tight">
-        <p className="text-sm font-semibold text-white">Grade 12</p>
+      <div className="min-w-0 leading-tight">
+        {/* min-h-5 holds the line's height while the label is still empty. */}
+        <p className="min-h-5 truncate text-sm font-semibold text-white" title={label}>
+          {label}
+        </p>
         <p className="text-xs text-sidebar-foreground/70">
           Workload &amp; Stress
           <br />

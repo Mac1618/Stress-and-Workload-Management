@@ -14,6 +14,7 @@ import { useTasks } from "@/context/tasks-context";
 import { useAuth } from "@/context/auth-context";
 import { useGroups } from "@/context/groups-context";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { formatSectionLabel, showsTrackField } from "@/lib/labels";
 
 const currentStreakDays = 5;
 const DEFAULT_BIO = "Balancing academics and well-being, one task at a time.";
@@ -22,12 +23,12 @@ export default function ProfilePage() {
   const supabase = useMemo(() => getSupabaseClient(), []);
   const { tasks } = useTasks();
   const { currentUser: authUser, refreshProfile } = useAuth();
-  const { groups, students } = useGroups();
+  const { currentUserGroup } = useGroups();
   const completedCount = tasks.filter((t) => t.status === "Completed").length;
 
-  const studentRecord = students.find((s) => s.id === authUser?.id);
-  const gradeSection =
-    groups.find((g) => g.id === studentRecord?.groupId)?.name ?? "Not assigned yet";
+  const gradeSection = currentUserGroup
+    ? formatSectionLabel(currentUserGroup)
+    : "Not assigned yet";
 
   const [form, setForm] = useState({ name: "", track: "", bio: DEFAULT_BIO });
   const [memberSince, setMemberSince] = useState("");
@@ -193,14 +194,17 @@ export default function ProfilePage() {
                   Only your adviser can change this.
                 </p>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-track">Track / Strand</Label>
-                <Input
-                  id="profile-track"
-                  value={form.track}
-                  onChange={(e) => handleChange("track", e.target.value)}
-                />
-              </div>
+              {/* Strands only exist in Senior High; a saved value is kept, just hidden. */}
+              {showsTrackField(currentUserGroup?.gradeLevel) ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="profile-track">Track / Strand</Label>
+                  <Input
+                    id="profile-track"
+                    value={form.track}
+                    onChange={(e) => handleChange("track", e.target.value)}
+                  />
+                </div>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="profile-bio">About</Label>

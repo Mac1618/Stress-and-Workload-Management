@@ -1,4 +1,5 @@
 import { Database, GraduationCap } from "lucide-react";
+import { APP_NAME } from "@/lib/labels";
 
 export function SupabaseSetupNotice() {
   return (
@@ -7,12 +8,7 @@ export function SupabaseSetupNotice() {
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100">
           <GraduationCap className="h-5 w-5 text-emerald-600" />
         </div>
-        <div className="leading-tight">
-          <p className="text-sm font-semibold">Grade 12</p>
-          <p className="text-xs text-muted-foreground">
-            Workload &amp; Stress Tracking System
-          </p>
-        </div>
+        <p className="text-sm font-semibold">{APP_NAME}</p>
       </div>
 
       <div className="w-full max-w-lg rounded-xl border bg-white p-6 shadow-sm">

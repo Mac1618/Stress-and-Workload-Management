@@ -6,6 +6,9 @@ export type StressLevel = "Low" | "Medium" | "High";
 export interface Group {
   id: string;
   name: string;
+  // 7–12; null only for older sections whose name didn't follow
+  // "Grade N - X" when migration 0003 converted them.
+  gradeLevel: number | null;
 }
 
 export interface StudentRecord {

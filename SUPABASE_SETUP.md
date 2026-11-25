@@ -81,13 +81,20 @@ instead of crashing. Follow these steps in order.
    any existing section named "Grade N - X" into grade N with the name X.
    It's safe to re-run.
 5. Open another **New query**, paste in the entire contents of
+   [`supabase/migrations/0004_adviser_task_totals.sql`](./supabase/migrations/0004_adviser_task_totals.sql),
+   and click **Run**. This lets advisers see each student's workload as
+   totals only (open-task hours, open and overdue task counts) for the
+   dashboard and the Groups roster — never task titles or descriptions.
+   It's safe to re-run.
+6. Open another **New query**, paste in the entire contents of
    [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
    the workload/stress config defaults, the 10 stress questions, the 8
    recommendations, and 3 sample Grade 7 sections (Sampaguita, Rizal,
    Mabini) — everything the app expects to already exist.
 
-> **Already set up before grades were added?** You only need step 4: run
-> `0003_group_grade_level.sql` once, before starting the updated app.
+> **Already set up?** Run whichever of steps 4–5 you haven't run yet
+> (`0003_group_grade_level.sql`, then `0004_adviser_task_totals.sql`) before
+> starting the updated app.
 
 ## 4. Create the two demo accounts
 

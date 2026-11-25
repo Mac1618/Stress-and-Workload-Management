@@ -12,7 +12,7 @@ export default function Home() {
     if (!isAuthenticated) {
       router.replace("/signin");
     } else if (role === "adviser") {
-      router.replace("/admin/groups");
+      router.replace("/admin/dashboard");
     } else {
       router.replace("/dashboard");
     }

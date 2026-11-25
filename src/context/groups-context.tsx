@@ -8,6 +8,7 @@ import { useAuth } from "@/context/auth-context";
 import { useWorkloadConfig, type WorkloadLevel } from "@/context/workload-config-context";
 import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
 import type { GradeLevel } from "@/lib/labels";
+import { getTodayIso } from "@/lib/date";
 import type { Group, StudentRecord } from "@/types/group";
 
 interface GroupsContextValue {
@@ -31,6 +32,53 @@ interface GroupsContextValue {
 
 const GroupsContext = createContext<GroupsContextValue | null>(null);
 
+interface TaskTotals {
+  activeHours: number;
+  openTasks: number;
+  overdueTasks: number;
+}
+
+interface TaskTotalsRow {
+  user_id: string;
+  active_hours: number | string;
+  open_tasks: number;
+  overdue_tasks: number;
+}
+
+// Advisers can't read students' tasks (RLS is owner-only), so they get
+// per-student totals from student_task_totals() (migration 0004) instead —
+// numbers only, never titles or descriptions. A student reads their own rows.
+async function fetchTaskTotals(
+  supabase: SupabaseClient,
+  isAdviser: boolean,
+): Promise<Map<string, TaskTotals>> {
+  const totals = new Map<string, TaskTotals>();
+
+  if (isAdviser) {
+    const { data } = await supabase.rpc("student_task_totals");
+    for (const row of (data ?? []) as TaskTotalsRow[]) {
+      totals.set(row.user_id, {
+        activeHours: Number(row.active_hours),
+        openTasks: row.open_tasks,
+        overdueTasks: row.overdue_tasks,
+      });
+    }
+    return totals;
+  }
+
+  const todayIso = getTodayIso();
+  const { data } = await supabase.from("tasks").select("user_id, status, estimated_hours, due_date");
+  for (const row of data ?? []) {
+    if (row.status === "Completed") continue;
+    const current = totals.get(row.user_id) ?? { activeHours: 0, openTasks: 0, overdueTasks: 0 };
+    current.activeHours += Number(row.estimated_hours);
+    current.openTasks += 1;
+    if (row.due_date < todayIso) current.overdueTasks += 1;
+    totals.set(row.user_id, current);
+  }
+  return totals;
+}
+
 // Plain (non-hook) async function: fetches groups + students and computes
 // each student's live workload/stress, but never touches React state itself.
 // Callers (an effect, or an event handler after a mutation) decide when to
@@ -38,15 +86,16 @@ const GroupsContext = createContext<GroupsContextValue | null>(null);
 async function fetchGroupsAndStudents(
   supabase: SupabaseClient,
   computeWorkloadLevel: (activeHours: number) => WorkloadLevel,
+  isAdviser: boolean,
 ): Promise<{ groups: Group[]; students: StudentRecord[] }> {
-  const [groupsRes, profilesRes, tasksRes, stressRes] = await Promise.all([
+  const [groupsRes, profilesRes, taskTotals, stressRes] = await Promise.all([
     supabase
       .from("groups")
       .select("*")
       .order("grade_level", { ascending: true, nullsFirst: false })
       .order("name"),
     supabase.from("profiles").select("*").eq("role", "student"),
-    supabase.from("tasks").select("user_id, status, estimated_hours"),
+    fetchTaskTotals(supabase, isAdviser),
     supabase
       .from("stress_results")
       .select("user_id, level, created_at")
@@ -55,38 +104,38 @@ async function fetchGroupsAndStudents(
 
   const groups = (groupsRes.data ?? []).map((row) => rowToGroup(row as GroupRow));
 
-  const activeHoursByUser = new Map<string, number>();
-  const pendingByUser = new Map<string, number>();
-  for (const row of tasksRes.data ?? []) {
-    if (row.status !== "Completed") {
-      activeHoursByUser.set(
-        row.user_id,
-        (activeHoursByUser.get(row.user_id) ?? 0) + Number(row.estimated_hours),
-      );
-      pendingByUser.set(row.user_id, (pendingByUser.get(row.user_id) ?? 0) + 1);
-    }
-  }
-
-  const latestStressByUser = new Map<string, StudentRecord["stressLevel"]>();
+  const latestStressByUser = new Map<
+    string,
+    { level: StudentRecord["stressLevel"]; createdAt: string }
+  >();
   for (const row of stressRes.data ?? []) {
     if (!latestStressByUser.has(row.user_id)) {
-      latestStressByUser.set(row.user_id, row.level as StudentRecord["stressLevel"]);
+      latestStressByUser.set(row.user_id, {
+        level: row.level as StudentRecord["stressLevel"],
+        createdAt: row.created_at,
+      });
     }
   }
 
   const students: StudentRecord[] = ((profilesRes.data ?? []) as ProfileRow[])
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      email: p.email,
-      avatarInitials: p.avatar_initials,
-      groupId: p.group_id,
-      status: p.status,
-      registeredOn: p.created_at,
-      workloadLevel: computeWorkloadLevel(activeHoursByUser.get(p.id) ?? 0),
-      stressLevel: latestStressByUser.get(p.id) ?? "Low",
-      tasksPending: pendingByUser.get(p.id) ?? 0,
-    }))
+    .map((p) => {
+      const tasks = taskTotals.get(p.id);
+      const latestStress = latestStressByUser.get(p.id);
+      return {
+        id: p.id,
+        name: p.name,
+        email: p.email,
+        avatarInitials: p.avatar_initials,
+        groupId: p.group_id,
+        status: p.status,
+        registeredOn: p.created_at,
+        workloadLevel: computeWorkloadLevel(tasks?.activeHours ?? 0),
+        stressLevel: latestStress?.level ?? "Low",
+        lastCheckInAt: latestStress?.createdAt ?? null,
+        tasksPending: tasks?.openTasks ?? 0,
+        tasksOverdue: tasks?.overdueTasks ?? 0,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return { groups, students };
@@ -122,6 +171,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => getSupabaseClient(), []);
   const { currentUser } = useAuth();
   const { computeWorkloadLevel } = useWorkloadConfig();
+  const isAdviser = currentUser?.role === "adviser";
   // Tagged with the viewer it was fetched for — an adviser sees a roster
   // shaped by their own RLS access, so a different account must refetch
   // rather than inherit what the last one saw.
@@ -145,18 +195,18 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!currentUser) return;
     const userId = currentUser.id;
-    fetchGroupsAndStudents(supabase, computeWorkloadLevel).then((result) => {
+    fetchGroupsAndStudents(supabase, computeWorkloadLevel, isAdviser).then((result) => {
       setRawGroups(result.groups);
       setRawStudents(result.students);
       setLoadedFor(userId);
     });
-  }, [currentUser, supabase, computeWorkloadLevel]);
+  }, [currentUser, supabase, computeWorkloadLevel, isAdviser]);
 
   const refetch = useCallback(async () => {
-    const result = await fetchGroupsAndStudents(supabase, computeWorkloadLevel);
+    const result = await fetchGroupsAndStudents(supabase, computeWorkloadLevel, isAdviser);
     setRawGroups(result.groups);
     setRawStudents(result.students);
-  }, [supabase, computeWorkloadLevel]);
+  }, [supabase, computeWorkloadLevel, isAdviser]);
 
   const addGroup = useCallback(
     async (name: string, gradeLevel: GradeLevel): Promise<ActionResult> => {

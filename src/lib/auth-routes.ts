@@ -15,5 +15,5 @@ export function needsApproval(user: AppUser | null): boolean {
 export function routeForUser(user: AppUser | null): string {
   if (!user) return "/signin";
   if (needsApproval(user)) return PENDING_ROUTE;
-  return user.role === "adviser" ? "/admin/students" : "/dashboard";
+  return user.role === "adviser" ? "/admin/dashboard" : "/dashboard";
 }

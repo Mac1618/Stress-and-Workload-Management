@@ -13,6 +13,7 @@ import { useStressConfig } from "@/context/stress-config-context";
 import { useStressResults } from "@/context/stress-results-context";
 import { useStressGate } from "@/context/stress-gate-context";
 import { getTodayIso } from "@/lib/date";
+import { NO_STRESSORS_PLACEHOLDER } from "@/lib/adviser-dashboard";
 
 export default function StressAssessmentPage() {
   const { config, computeStressLevel, loading: configLoading } = useStressConfig();
@@ -54,7 +55,7 @@ export default function StressAssessmentPage() {
       score,
       level,
       topStressors:
-        topStressors.length > 0 ? topStressors : ["No major stressors reported. Nice!"],
+        topStressors.length > 0 ? topStressors : [NO_STRESSORS_PLACEHOLDER],
     });
     // Keep the answers on screen if the save failed, so nothing is retaken.
     if (result.ok) setTakingOverride(false);

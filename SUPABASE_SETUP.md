@@ -87,14 +87,19 @@ instead of crashing. Follow these steps in order.
    dashboard and the Groups roster — never task titles or descriptions.
    It's safe to re-run.
 6. Open another **New query**, paste in the entire contents of
+   [`supabase/migrations/0005_workload_task_counts.sql`](./supabase/migrations/0005_workload_task_counts.sql),
+   and click **Run**. This switches workload to counting unfinished tasks
+   (defaults: Low up to 3, Medium up to 6, full capacity at 10), all
+   editable on the adviser's Workload Analysis page. It's safe to re-run.
+7. Open another **New query**, paste in the entire contents of
    [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
    the workload/stress config defaults, the 10 stress questions, the 8
    recommendations, and 3 sample Grade 7 sections (Sampaguita, Rizal,
    Mabini) — everything the app expects to already exist.
 
-> **Already set up?** Run whichever of steps 4–5 you haven't run yet
-> (`0003_group_grade_level.sql`, then `0004_adviser_task_totals.sql`) before
-> starting the updated app.
+> **Already set up?** Run whichever of steps 4–6 you haven't run yet, in
+> order (`0003_group_grade_level.sql`, `0004_adviser_task_totals.sql`,
+> `0005_workload_task_counts.sql`) before starting the updated app.
 
 ## 4. Create the two demo accounts
 

@@ -33,7 +33,6 @@ interface GroupsContextValue {
 const GroupsContext = createContext<GroupsContextValue | null>(null);
 
 interface TaskTotals {
-  activeHours: number;
   openTasks: number;
   overdueTasks: number;
 }
@@ -58,7 +57,6 @@ async function fetchTaskTotals(
     const { data } = await supabase.rpc("student_task_totals");
     for (const row of (data ?? []) as TaskTotalsRow[]) {
       totals.set(row.user_id, {
-        activeHours: Number(row.active_hours),
         openTasks: row.open_tasks,
         overdueTasks: row.overdue_tasks,
       });
@@ -67,11 +65,10 @@ async function fetchTaskTotals(
   }
 
   const todayIso = getTodayIso();
-  const { data } = await supabase.from("tasks").select("user_id, status, estimated_hours, due_date");
+  const { data } = await supabase.from("tasks").select("user_id, status, due_date");
   for (const row of data ?? []) {
     if (row.status === "Completed") continue;
-    const current = totals.get(row.user_id) ?? { activeHours: 0, openTasks: 0, overdueTasks: 0 };
-    current.activeHours += Number(row.estimated_hours);
+    const current = totals.get(row.user_id) ?? { openTasks: 0, overdueTasks: 0 };
     current.openTasks += 1;
     if (row.due_date < todayIso) current.overdueTasks += 1;
     totals.set(row.user_id, current);
@@ -85,7 +82,7 @@ async function fetchTaskTotals(
 // apply the result via setState.
 async function fetchGroupsAndStudents(
   supabase: SupabaseClient,
-  computeWorkloadLevel: (activeHours: number) => WorkloadLevel,
+  computeWorkloadLevel: (openTasks: number) => WorkloadLevel,
   isAdviser: boolean,
 ): Promise<{ groups: Group[]; students: StudentRecord[] }> {
   const [groupsRes, profilesRes, taskTotals, stressRes] = await Promise.all([
@@ -129,7 +126,7 @@ async function fetchGroupsAndStudents(
         groupId: p.group_id,
         status: p.status,
         registeredOn: p.created_at,
-        workloadLevel: computeWorkloadLevel(tasks?.activeHours ?? 0),
+        workloadLevel: computeWorkloadLevel(tasks?.openTasks ?? 0),
         stressLevel: latestStress?.level ?? "Low",
         lastCheckInAt: latestStress?.createdAt ?? null,
         tasksPending: tasks?.openTasks ?? 0,

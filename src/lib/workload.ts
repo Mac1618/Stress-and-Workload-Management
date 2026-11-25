@@ -71,8 +71,3 @@ export function getWorkloadByDay(tasks: Task[]): WorkloadByDayItem[] {
   }));
 }
 
-export function getActiveHours(tasks: Task[]): number {
-  return tasks
-    .filter((t) => t.status !== "Completed")
-    .reduce((sum, t) => sum + t.estimatedHours, 0);
-}

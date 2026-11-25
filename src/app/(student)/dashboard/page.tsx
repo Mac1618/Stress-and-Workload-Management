@@ -14,7 +14,7 @@ import { useAuth } from "@/context/auth-context";
 import { useTasks } from "@/context/tasks-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
 import { useStressResults } from "@/context/stress-results-context";
-import { getActiveHours } from "@/lib/workload";
+import { countOpenTasks } from "@/lib/workload-level";
 import { getTodayIso } from "@/lib/date";
 
 function getGreeting() {
@@ -37,9 +37,9 @@ export default function DashboardPage() {
 
   const loading = tasksLoading || configLoading || stressLoading;
   const todayIso = getTodayIso();
-  const activeHours = getActiveHours(tasks);
-  const workloadLevel = computeWorkloadLevel(activeHours);
-  const capacityPercent = computeCapacityPercent(activeHours);
+  const openTaskCount = countOpenTasks(tasks);
+  const workloadLevel = computeWorkloadLevel(openTaskCount);
+  const capacityPercent = computeCapacityPercent(openTaskCount);
   const stressLevel = latest?.level ?? "Not Assessed";
 
   const tasksToday = tasks.filter((t) => t.dueDate === todayIso);

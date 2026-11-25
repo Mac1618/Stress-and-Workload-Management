@@ -9,7 +9,7 @@ import { useTasks } from "@/context/tasks-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
 import { useStressResults } from "@/context/stress-results-context";
 import { useRecommendationsConfig } from "@/context/recommendations-config-context";
-import { getActiveHours } from "@/lib/workload";
+import { countOpenTasks } from "@/lib/workload-level";
 
 export default function RecommendationsPage() {
   const { tasks, loading: tasksLoading } = useTasks();
@@ -19,7 +19,7 @@ export default function RecommendationsPage() {
 
   const loading = tasksLoading || configLoading || stressLoading || recsLoading;
 
-  const workloadLevel = computeWorkloadLevel(getActiveHours(tasks));
+  const workloadLevel = computeWorkloadLevel(countOpenTasks(tasks));
   const stressLevel = latest?.level ?? "Low";
 
   const visible = useMemo(() => {

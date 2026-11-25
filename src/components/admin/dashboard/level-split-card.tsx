@@ -34,7 +34,7 @@ export function LevelSplitCard({ stress, workload }: LevelSplitCardProps) {
         </div>
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            Workload <span className="font-normal text-muted-foreground">· open task hours</span>
+            Workload <span className="font-normal text-muted-foreground">· unfinished tasks</span>
           </p>
           <SegmentedBar
             name="Workload"

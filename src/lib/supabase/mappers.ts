@@ -6,6 +6,7 @@ import type { WorkloadConfig } from "@/types/workload-config";
 import type { RecommendationCondition, RecommendationNode } from "@/types/recommendation";
 import type { Group } from "@/types/group";
 import type { AccountStatus, AppUser, Role } from "@/types/auth";
+import { DEFAULT_WORKLOAD_CONFIG } from "@/lib/workload-config-defaults";
 
 export interface TaskRow {
   id: string;
@@ -129,9 +130,10 @@ export interface WorkloadConfigRow {
   subjects: string[];
   task_types: string[];
   estimated_time_options: { label: string; hours: number }[];
-  low_max_hours: number;
-  medium_max_hours: number;
-  capacity_max_hours: number;
+  // Missing until migration 0005 has run; rowToWorkloadConfig falls back to defaults.
+  low_max_tasks?: number | null;
+  medium_max_tasks?: number | null;
+  capacity_max_tasks?: number | null;
 }
 
 export function rowToWorkloadConfig(row: WorkloadConfigRow): WorkloadConfig {
@@ -140,10 +142,10 @@ export function rowToWorkloadConfig(row: WorkloadConfigRow): WorkloadConfig {
     taskTypes: row.task_types,
     estimatedTimeOptions: row.estimated_time_options,
     thresholds: {
-      lowMaxHours: row.low_max_hours,
-      mediumMaxHours: row.medium_max_hours,
+      lowMaxTasks: row.low_max_tasks ?? DEFAULT_WORKLOAD_CONFIG.thresholds.lowMaxTasks,
+      mediumMaxTasks: row.medium_max_tasks ?? DEFAULT_WORKLOAD_CONFIG.thresholds.mediumMaxTasks,
     },
-    capacityMaxHours: row.capacity_max_hours,
+    capacityMaxTasks: row.capacity_max_tasks ?? DEFAULT_WORKLOAD_CONFIG.capacityMaxTasks,
   };
 }
 

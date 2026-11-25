@@ -10,48 +10,48 @@ import { EditableList } from "@/components/admin/editable-list";
 import { LevelBadge } from "@/components/shared/badges";
 import { CardSkeleton } from "@/components/shared/skeletons";
 import { useAction } from "@/lib/use-action";
+import { ACTION_OK, type ActionResult } from "@/lib/action-result";
+import { levelRanges } from "@/lib/workload-level";
 import { useWorkloadConfig } from "@/context/workload-config-context";
-import { useTasks } from "@/context/tasks-context";
-import { getActiveHours } from "@/lib/workload";
 
 export default function AdminWorkloadAnalysisPage() {
   const {
     config,
-    loading: configLoading,
+    loading,
     updateSubjects,
     updateTaskTypes,
     updateThresholds,
-    computeWorkloadLevel,
-    computeCapacityPercent,
+    updateCapacityMaxTasks,
   } = useWorkloadConfig();
-  const { tasks, loading: tasksLoading } = useTasks();
-
-  const loading = configLoading || tasksLoading;
 
   // null means "the adviser hasn't typed yet, so follow the saved config".
   // Seeding useState directly would freeze the built-in defaults in place,
   // since the real config only arrives after the first render.
   const [lowMaxInput, setLowMaxInput] = useState<string | null>(null);
   const [mediumMaxInput, setMediumMaxInput] = useState<string | null>(null);
-  const [savedThresholds, setSavedThresholds] = useState(false);
-  const saveThresholds = useAction(updateThresholds);
+  const [capacityInput, setCapacityInput] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
-  const lowMax = lowMaxInput ?? String(config.thresholds.lowMaxHours);
-  const mediumMax = mediumMaxInput ?? String(config.thresholds.mediumMaxHours);
-  const setLowMax = setLowMaxInput;
-  const setMediumMax = setMediumMaxInput;
+  const lowMax = lowMaxInput ?? String(config.thresholds.lowMaxTasks);
+  const mediumMax = mediumMaxInput ?? String(config.thresholds.mediumMaxTasks);
+  const capacity = capacityInput ?? String(config.capacityMaxTasks);
 
-  const activeHours = getActiveHours(tasks);
-  const previewLevel = computeWorkloadLevel(activeHours);
-  const previewCapacity = computeCapacityPercent(activeHours);
+  const low = Number(lowMax);
+  const medium = Number(mediumMax);
+  const typedValid = Number.isInteger(low) && Number.isInteger(medium) && low >= 1 && medium > low;
+  const ranges = typedValid ? levelRanges({ lowMaxTasks: low, mediumMaxTasks: medium }) : null;
 
-  async function handleSaveThresholds() {
-    setSavedThresholds(false);
-    const result = await saveThresholds.run({
-      lowMaxHours: Number(lowMax),
-      mediumMaxHours: Number(mediumMax),
-    });
-    if (result.ok) setSavedThresholds(true);
+  const saveSettings = useAction(async (): Promise<ActionResult> => {
+    const thresholds = await updateThresholds({ lowMaxTasks: low, mediumMaxTasks: medium });
+    if (!thresholds.ok) return thresholds;
+    const capacityResult = await updateCapacityMaxTasks(Number(capacity));
+    return capacityResult.ok ? ACTION_OK : capacityResult;
+  });
+
+  async function handleSave() {
+    setSaved(false);
+    const result = await saveSettings.run();
+    if (result.ok) setSaved(true);
   }
 
   const header = (
@@ -80,54 +80,82 @@ export default function AdminWorkloadAnalysisPage() {
         <CardHeader>
           <CardTitle className="text-base">Workload Thresholds</CardTitle>
           <CardDescription>
-            Based on the total estimated hours of a student&apos;s active (not-completed)
-            tasks.
+            Workload is the number of unfinished tasks a student has: every task not marked
+            Completed, including overdue ones.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="low-max">Low workload: up to (hours)</Label>
+              <Label htmlFor="low-max">Low workload: up to (tasks)</Label>
               <Input
                 id="low-max"
                 type="number"
-                min={0}
-                step={0.5}
+                inputMode="numeric"
+                min={1}
+                step={1}
                 value={lowMax}
-                onChange={(e) => setLowMax(e.target.value)}
+                onChange={(e) => setLowMaxInput(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="medium-max">Medium workload: up to (hours)</Label>
+              <Label htmlFor="medium-max">Medium workload: up to (tasks)</Label>
               <Input
                 id="medium-max"
                 type="number"
-                min={0}
-                step={0.5}
+                inputMode="numeric"
+                min={2}
+                step={1}
                 value={mediumMax}
-                onChange={(e) => setMediumMax(e.target.value)}
+                onChange={(e) => setMediumMaxInput(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                High workload is anything above this value.
+                High workload is anything above this number.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="capacity-max">Full capacity at (tasks)</Label>
+              <Input
+                id="capacity-max"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={capacity}
+                onChange={(e) => setCapacityInput(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Students see their unfinished tasks as a % of this number.
               </p>
             </div>
           </div>
-          {saveThresholds.error ? (
-            <p className="text-sm text-rose-600">{saveThresholds.error}</p>
-          ) : null}
-          <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-3">
-            <p className="text-sm text-muted-foreground">
-              Preview: the current student is at {activeHours}h active work
-              ({previewCapacity}% of capacity) →
-            </p>
-            <LevelBadge level={previewLevel} />
+
+          <div className="rounded-lg border bg-muted/40 px-4 py-3">
+            {ranges ? (
+              <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+                {(["Low", "Medium", "High"] as const).map((level) => (
+                  <li key={level} className="flex items-center gap-2">
+                    <LevelBadge level={level} />
+                    {ranges[level]}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Use whole numbers: Low must be at least 1, and Medium must be more than Low.
+              </p>
+            )}
           </div>
+
+          {saveSettings.error ? (
+            <p className="text-sm text-rose-600">{saveSettings.error}</p>
+          ) : null}
           <div className="flex items-center justify-end gap-3">
-            {savedThresholds && !saveThresholds.pending ? (
+            {saved && !saveSettings.pending ? (
               <span className="text-sm font-medium text-emerald-700">Thresholds saved ✓</span>
             ) : null}
-            <Button onClick={handleSaveThresholds} loading={saveThresholds.pending}>
-              {saveThresholds.pending ? "Saving..." : "Save Thresholds"}
+            <Button onClick={handleSave} loading={saveSettings.pending}>
+              {saveSettings.pending ? "Saving..." : "Save Thresholds"}
             </Button>
           </div>
         </CardContent>

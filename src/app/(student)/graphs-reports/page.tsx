@@ -83,8 +83,8 @@ export default function GraphsReportsPage() {
 
   const points = useMemo(() => {
     const inRange = history.filter((r) => r.dateIso >= startIso && r.dateIso <= todayIso);
-    return buildTrendPoints(inRange, tasks, config.capacityMaxHours);
-  }, [history, tasks, config.capacityMaxHours, startIso, todayIso]);
+    return buildTrendPoints(inRange, tasks, config.capacityMaxTasks);
+  }, [history, tasks, config.capacityMaxTasks, startIso, todayIso]);
 
   const tasksInRange = tasks.filter((t) => t.dueDate >= startIso && t.dueDate <= todayIso);
   const completed = tasksInRange.filter((t) => t.status === "Completed").length;

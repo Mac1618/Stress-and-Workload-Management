@@ -3,9 +3,10 @@ export interface EstimatedTimeOption {
   hours: number;
 }
 
+/** Inclusive upper bounds, counted in unfinished tasks. Above medium is High. */
 export interface WorkloadThresholds {
-  lowMaxHours: number;
-  mediumMaxHours: number;
+  lowMaxTasks: number;
+  mediumMaxTasks: number;
 }
 
 export interface WorkloadConfig {
@@ -13,5 +14,6 @@ export interface WorkloadConfig {
   taskTypes: string[];
   estimatedTimeOptions: EstimatedTimeOption[];
   thresholds: WorkloadThresholds;
-  capacityMaxHours: number;
+  /** Unfinished tasks that count as 100% of capacity. */
+  capacityMaxTasks: number;
 }

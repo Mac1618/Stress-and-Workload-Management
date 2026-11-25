@@ -12,12 +12,8 @@ import { InsightsSummaryCard } from "@/components/workload/insights-summary-card
 import { CardSkeleton, StatGridSkeleton } from "@/components/shared/skeletons";
 import { useTasks } from "@/context/tasks-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
-import {
-  getActiveHours,
-  getStatusBreakdown,
-  getSubjectBreakdown,
-  getWorkloadByDay,
-} from "@/lib/workload";
+import { getStatusBreakdown, getSubjectBreakdown, getWorkloadByDay } from "@/lib/workload";
+import { countOpenTasks } from "@/lib/workload-level";
 
 export default function WorkloadAnalysisPage() {
   const { tasks, loading: tasksLoading } = useTasks();
@@ -47,9 +43,9 @@ export default function WorkloadAnalysisPage() {
   const statusBreakdown = getStatusBreakdown(tasks);
   const workloadByDay = getWorkloadByDay(tasks);
 
-  const activeHours = getActiveHours(tasks);
-  const workloadLevel = computeWorkloadLevel(activeHours);
-  const capacityPercent = computeCapacityPercent(activeHours);
+  const openTaskCount = countOpenTasks(tasks);
+  const workloadLevel = computeWorkloadLevel(openTaskCount);
+  const capacityPercent = computeCapacityPercent(openTaskCount);
 
   const header = (
     <PageHeader

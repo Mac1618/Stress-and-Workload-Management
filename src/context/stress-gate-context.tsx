@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from "react";
 import { useTasks } from "@/context/tasks-context";
 import { useStressResults } from "@/context/stress-results-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
-import { getActiveHours } from "@/lib/workload";
+import { countOpenTasks } from "@/lib/workload-level";
 import { getTodayIso } from "@/lib/date";
 
 interface StressGateContextValue {
@@ -25,7 +25,7 @@ export function StressGateProvider({ children }: { children: React.ReactNode }) 
   const { computeWorkloadLevel, loading: configLoading } = useWorkloadConfig();
 
   const isReady = !tasksLoading && !stressLoading && !configLoading;
-  const workloadLevel = computeWorkloadLevel(getActiveHours(tasks));
+  const workloadLevel = computeWorkloadLevel(countOpenTasks(tasks));
   const isRequired =
     isReady && workloadLevel === "High" && !hasCompletedOn(getTodayIso());
 

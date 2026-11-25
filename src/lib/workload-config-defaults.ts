@@ -47,8 +47,8 @@ export const DEFAULT_WORKLOAD_CONFIG: WorkloadConfig = {
     { label: "3+ hours", hours: 3 },
   ],
   thresholds: {
-    lowMaxHours: 8,
-    mediumMaxHours: 16,
+    lowMaxTasks: 3,
+    mediumMaxTasks: 6,
   },
-  capacityMaxHours: 30,
+  capacityMaxTasks: 10,
 };

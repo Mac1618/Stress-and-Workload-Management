@@ -5,6 +5,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { rowToWorkloadConfig, type WorkloadConfigRow } from "@/lib/supabase/mappers";
 import { DEFAULT_WORKLOAD_CONFIG } from "@/lib/workload-config-defaults";
 import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
+import { capacityPercentFor, workloadLevelFor } from "@/lib/workload-level";
 import type { WorkloadConfig, WorkloadThresholds } from "@/types/workload-config";
 
 export type WorkloadLevel = "Low" | "Medium" | "High";
@@ -15,9 +16,10 @@ interface WorkloadConfigContextValue {
   updateSubjects: (subjects: string[]) => Promise<ActionResult>;
   updateTaskTypes: (taskTypes: string[]) => Promise<ActionResult>;
   updateThresholds: (thresholds: WorkloadThresholds) => Promise<ActionResult>;
-  updateCapacityMaxHours: (hours: number) => Promise<ActionResult>;
-  computeWorkloadLevel: (activeHours: number) => WorkloadLevel;
-  computeCapacityPercent: (activeHours: number) => number;
+  updateCapacityMaxTasks: (tasks: number) => Promise<ActionResult>;
+  /** Level for a count of unfinished tasks. */
+  computeWorkloadLevel: (openTasks: number) => WorkloadLevel;
+  computeCapacityPercent: (openTasks: number) => number;
 }
 
 const WorkloadConfigContext = createContext<WorkloadConfigContextValue | null>(null);
@@ -76,17 +78,15 @@ export function WorkloadConfigProvider({ children }: { children: React.ReactNode
 
   const updateThresholds = useCallback(
     async (thresholds: WorkloadThresholds): Promise<ActionResult> => {
-      if (thresholds.lowMaxHours <= 0 || thresholds.mediumMaxHours <= thresholds.lowMaxHours) {
+      const { lowMaxTasks: low, mediumMaxTasks: medium } = thresholds;
+      if (!Number.isInteger(low) || !Number.isInteger(medium) || low < 1 || medium <= low) {
         return actionFailed(
-          "Medium max must be greater than Low max, and both must be positive.",
+          "Use whole numbers: Low must be at least 1, and Medium must be more than Low.",
         );
       }
       const { error } = await supabase
         .from("workload_config")
-        .update({
-          low_max_hours: thresholds.lowMaxHours,
-          medium_max_hours: thresholds.mediumMaxHours,
-        })
+        .update({ low_max_tasks: low, medium_max_tasks: medium })
         .eq("id", 1);
       if (error) return actionFailed(error.message);
       setConfig((current) => ({ ...current, thresholds }));
@@ -95,35 +95,30 @@ export function WorkloadConfigProvider({ children }: { children: React.ReactNode
     [supabase],
   );
 
-  const updateCapacityMaxHours = useCallback(
-    async (hours: number): Promise<ActionResult> => {
-      if (hours <= 0) return actionFailed("Capacity must be greater than zero.");
+  const updateCapacityMaxTasks = useCallback(
+    async (tasks: number): Promise<ActionResult> => {
+      if (!Number.isInteger(tasks) || tasks <= 0) {
+        return actionFailed("Capacity must be a whole number greater than zero.");
+      }
       const { error } = await supabase
         .from("workload_config")
-        .update({ capacity_max_hours: hours })
+        .update({ capacity_max_tasks: tasks })
         .eq("id", 1);
       if (error) return actionFailed(error.message);
-      setConfig((current) => ({ ...current, capacityMaxHours: hours }));
+      setConfig((current) => ({ ...current, capacityMaxTasks: tasks }));
       return ACTION_OK;
     },
     [supabase],
   );
 
   const computeWorkloadLevel = useCallback(
-    (activeHours: number): WorkloadLevel => {
-      if (activeHours <= config.thresholds.lowMaxHours) return "Low";
-      if (activeHours <= config.thresholds.mediumMaxHours) return "Medium";
-      return "High";
-    },
+    (openTasks: number): WorkloadLevel => workloadLevelFor(openTasks, config.thresholds),
     [config.thresholds],
   );
 
   const computeCapacityPercent = useCallback(
-    (activeHours: number) => {
-      if (config.capacityMaxHours <= 0) return 0;
-      return Math.min(100, Math.round((activeHours / config.capacityMaxHours) * 100));
-    },
-    [config.capacityMaxHours],
+    (openTasks: number) => capacityPercentFor(openTasks, config.capacityMaxTasks),
+    [config.capacityMaxTasks],
   );
 
   const value = useMemo(
@@ -133,7 +128,7 @@ export function WorkloadConfigProvider({ children }: { children: React.ReactNode
       updateSubjects,
       updateTaskTypes,
       updateThresholds,
-      updateCapacityMaxHours,
+      updateCapacityMaxTasks,
       computeWorkloadLevel,
       computeCapacityPercent,
     }),
@@ -143,7 +138,7 @@ export function WorkloadConfigProvider({ children }: { children: React.ReactNode
       updateSubjects,
       updateTaskTypes,
       updateThresholds,
-      updateCapacityMaxHours,
+      updateCapacityMaxTasks,
       computeWorkloadLevel,
       computeCapacityPercent,
     ],

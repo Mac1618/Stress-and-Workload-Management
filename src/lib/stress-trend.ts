@@ -71,12 +71,12 @@ export function getStressLabel(average: number): string {
 // but was not yet past its due date counts toward that day's plate. Tasks
 // carry no completion timestamp, so this measures what was *assigned*, which
 // is the honest reading of the data we store.
-function workloadPercentOn(tasks: Task[], dateIso: string, capacityMaxHours: number): number {
-  const hours = tasks
-    .filter((task) => task.createdDate <= dateIso && task.dueDate >= dateIso)
-    .reduce((sum, task) => sum + task.estimatedHours, 0);
-  if (capacityMaxHours <= 0) return 0;
-  return Math.min(100, Math.round((hours / capacityMaxHours) * 100));
+function workloadPercentOn(tasks: Task[], dateIso: string, capacityMaxTasks: number): number {
+  const count = tasks.filter(
+    (task) => task.createdDate <= dateIso && task.dueDate >= dateIso,
+  ).length;
+  if (capacityMaxTasks <= 0) return 0;
+  return Math.min(100, Math.round((count / capacityMaxTasks) * 100));
 }
 
 // One point per day the student checked in, oldest first. Stress is rescaled
@@ -84,7 +84,7 @@ function workloadPercentOn(tasks: Task[], dateIso: string, capacityMaxHours: num
 export function buildTrendPoints(
   history: StressResult[],
   tasks: Task[],
-  capacityMaxHours: number,
+  capacityMaxTasks: number,
 ): TrendPoint[] {
   const latestPerDay = new Map<string, StressResult>();
   // history is newest-first, so the first entry seen for a day is that day's
@@ -98,6 +98,6 @@ export function buildTrendPoints(
     .map(([dateIso, result]) => ({
       date: formatDateShort(dateIso),
       stress: Math.round((result.score / 20) * 10) / 10,
-      workload: workloadPercentOn(tasks, dateIso, capacityMaxHours),
+      workload: workloadPercentOn(tasks, dateIso, capacityMaxTasks),
     }));
 }

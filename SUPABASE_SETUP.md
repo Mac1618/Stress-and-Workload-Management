@@ -92,14 +92,19 @@ instead of crashing. Follow these steps in order.
    (defaults: Low up to 3, Medium up to 6, full capacity at 10), all
    editable on the adviser's Workload Analysis page. It's safe to re-run.
 7. Open another **New query**, paste in the entire contents of
+   [`supabase/migrations/0006_task_totals_completed.sql`](./supabase/migrations/0006_task_totals_completed.sql),
+   and click **Run**. This adds each student's completed-task count (still a
+   number only) for the adviser's Class Checklist. It's safe to re-run.
+8. Open another **New query**, paste in the entire contents of
    [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
    the workload/stress config defaults, the 10 stress questions, the 8
    recommendations, and 3 sample Grade 7 sections (Sampaguita, Rizal,
    Mabini) — everything the app expects to already exist.
 
-> **Already set up?** Run whichever of steps 4–6 you haven't run yet, in
+> **Already set up?** Run whichever of steps 4–7 you haven't run yet, in
 > order (`0003_group_grade_level.sql`, `0004_adviser_task_totals.sql`,
-> `0005_workload_task_counts.sql`) before starting the updated app.
+> `0005_workload_task_counts.sql`, `0006_task_totals_completed.sql`) before
+> starting the updated app.
 
 ## 4. Create the two demo accounts
 

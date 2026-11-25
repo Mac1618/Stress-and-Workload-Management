@@ -41,6 +41,7 @@ function student(overrides: Partial<StudentRecord> = {}): StudentRecord {
     lastCheckInAt: at(10, 24),
     tasksPending: 0,
     tasksOverdue: 0,
+    tasksCompleted: 0,
     ...overrides,
   };
 }

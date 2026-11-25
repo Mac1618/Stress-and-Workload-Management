@@ -28,4 +28,5 @@ export interface StudentRecord {
   lastCheckInAt: string | null;
   tasksPending: number;
   tasksOverdue: number;
+  tasksCompleted: number;
 }

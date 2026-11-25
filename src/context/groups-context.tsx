@@ -35,6 +35,7 @@ const GroupsContext = createContext<GroupsContextValue | null>(null);
 interface TaskTotals {
   openTasks: number;
   overdueTasks: number;
+  completedTasks: number;
 }
 
 interface TaskTotalsRow {
@@ -42,6 +43,8 @@ interface TaskTotalsRow {
   active_hours: number | string;
   open_tasks: number;
   overdue_tasks: number;
+  // Added in migration 0006; missing until it has run.
+  completed_tasks?: number | null;
 }
 
 // Advisers can't read students' tasks (RLS is owner-only), so they get
@@ -59,6 +62,7 @@ async function fetchTaskTotals(
       totals.set(row.user_id, {
         openTasks: row.open_tasks,
         overdueTasks: row.overdue_tasks,
+        completedTasks: row.completed_tasks ?? 0,
       });
     }
     return totals;
@@ -67,10 +71,13 @@ async function fetchTaskTotals(
   const todayIso = getTodayIso();
   const { data } = await supabase.from("tasks").select("user_id, status, due_date");
   for (const row of data ?? []) {
-    if (row.status === "Completed") continue;
-    const current = totals.get(row.user_id) ?? { openTasks: 0, overdueTasks: 0 };
-    current.openTasks += 1;
-    if (row.due_date < todayIso) current.overdueTasks += 1;
+    const current = totals.get(row.user_id) ?? { openTasks: 0, overdueTasks: 0, completedTasks: 0 };
+    if (row.status === "Completed") {
+      current.completedTasks += 1;
+    } else {
+      current.openTasks += 1;
+      if (row.due_date < todayIso) current.overdueTasks += 1;
+    }
     totals.set(row.user_id, current);
   }
   return totals;
@@ -131,6 +138,7 @@ async function fetchGroupsAndStudents(
         lastCheckInAt: latestStress?.createdAt ?? null,
         tasksPending: tasks?.openTasks ?? 0,
         tasksOverdue: tasks?.overdueTasks ?? 0,
+        tasksCompleted: tasks?.completedTasks ?? 0,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

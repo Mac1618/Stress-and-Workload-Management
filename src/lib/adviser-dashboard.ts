@@ -177,7 +177,8 @@ export function stressWorkloadGrid(students: StudentRecord[]): GridCell[] {
   return cells;
 }
 
-function attentionScore(student: StudentRecord): number {
+/** 0 means nothing stands out; higher is more urgent. */
+export function attentionScore(student: StudentRecord): number {
   return (
     (stressLevelOf(student) === "High" ? 2 : 0) +
     (student.workloadLevel === "High" ? 2 : 0) +

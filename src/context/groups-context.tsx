@@ -47,9 +47,10 @@ interface TaskTotalsRow {
   completed_tasks?: number | null;
 }
 
-// Advisers can't read students' tasks (RLS is owner-only), so they get
-// per-student totals from student_task_totals() (migration 0004) instead —
-// numbers only, never titles or descriptions. A student reads their own rows.
+// Advisers get per-student totals from student_task_totals() (migrations 0004
+// and 0006) rather than every task row: numbers are all the roster and
+// checklist need. Only the Class Checklist's task export reads full rows
+// (allowed by migration 0007). A student reads their own rows.
 async function fetchTaskTotals(
   supabase: SupabaseClient,
   isAdviser: boolean,

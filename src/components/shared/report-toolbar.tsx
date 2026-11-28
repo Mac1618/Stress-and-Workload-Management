@@ -1,7 +1,5 @@
 "use client";
 
-import { Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -9,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StudentExportMenu } from "@/components/reports/student-export-menu";
 
 interface ReportToolbarProps {
   value: string;
@@ -18,7 +17,7 @@ interface ReportToolbarProps {
 
 export function ReportToolbar({ value, onValueChange, options }: ReportToolbarProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-start gap-2">
       <Select value={value} onValueChange={(v) => v && onValueChange(v)}>
         <SelectTrigger className="w-36">
           <SelectValue />
@@ -31,10 +30,7 @@ export function ReportToolbar({ value, onValueChange, options }: ReportToolbarPr
           ))}
         </SelectContent>
       </Select>
-      <Button variant="outline" className="gap-1.5">
-        <Download className="h-4 w-4" />
-        Export Report
-      </Button>
+      <StudentExportMenu />
     </div>
   );
 }

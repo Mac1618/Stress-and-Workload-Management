@@ -1,4 +1,5 @@
-import { formatDateShort } from "@/lib/format";
+// Relative value import so `node --test` can load this file (see exports.ts).
+import { formatDateShort } from "./format.ts";
 import type { StressResult } from "@/types/stress-result";
 import type { Task } from "@/types/task";
 
@@ -71,7 +72,7 @@ export function getStressLabel(average: number): string {
 // but was not yet past its due date counts toward that day's plate. Tasks
 // carry no completion timestamp, so this measures what was *assigned*, which
 // is the honest reading of the data we store.
-function workloadPercentOn(tasks: Task[], dateIso: string, capacityMaxTasks: number): number {
+export function workloadPercentOn(tasks: Task[], dateIso: string, capacityMaxTasks: number): number {
   const count = tasks.filter(
     (task) => task.createdDate <= dateIso && task.dueDate >= dateIso,
   ).length;

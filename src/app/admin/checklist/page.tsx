@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { ChecklistExportMenu } from "@/components/admin/checklist-export-menu";
 import { ChecklistTable } from "@/components/admin/checklist-table";
 import { CardSkeleton } from "@/components/shared/skeletons";
 import { useGroups } from "@/context/groups-context";
@@ -120,6 +121,9 @@ export default function ClassChecklistPage() {
   });
   const blocks = groupBySection(sortStudents(visible, sort), groups);
   const filtered = grade !== ALL || sectionId !== ALL || query.trim() !== "" || attentionOnly;
+  const scopeLabel =
+    sectionItems.find((item) => item.value === sectionId && sectionId !== ALL)?.label ??
+    (gradeNumber === null ? "All sections" : `Grade ${gradeNumber}`);
 
   function clearFilters() {
     setGrade(ALL);
@@ -198,16 +202,23 @@ export default function ClassChecklistPage() {
       </Card>
 
       {approvedCount > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-          <p>
+        <div className="flex flex-wrap items-start justify-between gap-2 text-sm text-muted-foreground">
+          <p className="py-2">
             Showing {visible.length} of {plural(approvedCount, "approved student")}
             {blocks.length > 0 ? ` in ${plural(blocks.length, "group")}` : ""}.
           </p>
-          {filtered ? (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          ) : null}
+          <div className="flex items-start gap-2">
+            {filtered ? (
+              <Button variant="ghost" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            ) : null}
+            <ChecklistExportMenu
+              students={blocks.flatMap((block) => block.students)}
+              groups={groups}
+              scopeLabel={scopeLabel}
+            />
+          </div>
         </div>
       ) : null}
 

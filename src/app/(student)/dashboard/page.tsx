@@ -16,6 +16,7 @@ import { useWorkloadConfig } from "@/context/workload-config-context";
 import { useStressResults } from "@/context/stress-results-context";
 import { countOpenTasks } from "@/lib/workload-level";
 import { getTodayIso } from "@/lib/date";
+import { stressLevelLabel } from "@/lib/stress-assessment";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -40,7 +41,17 @@ export default function DashboardPage() {
   const openTaskCount = countOpenTasks(tasks);
   const workloadLevel = computeWorkloadLevel(openTaskCount);
   const capacityPercent = computeCapacityPercent(openTaskCount);
-  const stressLevel = latest?.level ?? "Not Assessed";
+  // No level until the score ranges are set, so fall back to the score itself.
+  const stressValue = !latest
+    ? "Not assessed"
+    : latest.level
+      ? stressLevelLabel(latest.level)
+      : `${latest.score} / 100`;
+  const stressSublabel = !latest
+    ? "Take your first assessment"
+    : latest.level
+      ? `Score ${latest.score} / 100, latest assessment`
+      : "Latest score, no level yet";
 
   const tasksToday = tasks.filter((t) => t.dueDate === todayIso);
   const tasksTodayCompleted = tasksToday.filter((t) => t.status === "Completed").length;
@@ -112,8 +123,8 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Stress Level"
-          value={stressLevel}
-          sublabel="Your average stress"
+          value={stressValue}
+          sublabel={stressSublabel}
           icon={Smile}
           cardClassName="bg-violet-50"
           iconWrapClassName="bg-violet-100"

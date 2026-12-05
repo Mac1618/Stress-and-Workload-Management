@@ -55,17 +55,11 @@ function summarize(
 }
 
 export function getStressSummary(data: TrendPoint[]): TrendSummary {
-  return summarize(data, "stress", 1);
+  return summarize(data, "stress", 0);
 }
 
 export function getWorkloadSummary(data: TrendPoint[]): TrendSummary {
   return summarize(data, "workload", 0);
-}
-
-export function getStressLabel(average: number): string {
-  if (average < 2) return "Low";
-  if (average < 4) return "Moderate";
-  return "High";
 }
 
 // How loaded the student was on a given day: every task that had been created
@@ -80,8 +74,8 @@ export function workloadPercentOn(tasks: Task[], dateIso: string, capacityMaxTas
   return Math.min(100, Math.round((count / capacityMaxTasks) * 100));
 }
 
-// One point per day the student checked in, oldest first. Stress is rescaled
-// from the stored 0-100 score to the 0-5 scale the charts label.
+// One point per day the student checked in, oldest first. Stress is the
+// overall assessment score, 0-100, the same scale the assessment reports.
 export function buildTrendPoints(
   history: StressResult[],
   tasks: Task[],
@@ -98,7 +92,7 @@ export function buildTrendPoints(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([dateIso, result]) => ({
       date: formatDateShort(dateIso),
-      stress: Math.round((result.score / 20) * 10) / 10,
+      stress: result.score,
       workload: workloadPercentOn(tasks, dateIso, capacityMaxTasks),
     }));
 }

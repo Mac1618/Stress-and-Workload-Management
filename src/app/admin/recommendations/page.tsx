@@ -22,6 +22,10 @@ import type { RecommendationCondition, RecommendationNode } from "@/types/recomm
 
 const CONDITIONS: RecommendationCondition[] = ["Any", "Low", "Medium", "High"];
 
+// The stress assessment calls its middle level "Moderate".
+const stressConditionLabel = (c: RecommendationCondition) => (c === "Medium" ? "Moderate" : c);
+const STRESS_CONDITION_ITEMS = CONDITIONS.map((c) => ({ value: c, label: stressConditionLabel(c) }));
+
 const emptyForm = {
   title: "",
   description: "",
@@ -154,6 +158,7 @@ export default function AdminRecommendationsPage() {
                 <Label>Applies when Stress is</Label>
                 <Select
                   value={form.stressCondition}
+                  items={STRESS_CONDITION_ITEMS}
                   onValueChange={(v) =>
                     v && setForm((f) => ({ ...f, stressCondition: v as RecommendationCondition }))
                   }
@@ -162,9 +167,9 @@ export default function AdminRecommendationsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CONDITIONS.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
+                    {STRESS_CONDITION_ITEMS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -243,7 +248,7 @@ export default function AdminRecommendationsPage() {
                     Workload: {node.workloadCondition}
                   </span>
                   <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    Stress: {node.stressCondition}
+                    Stress: {stressConditionLabel(node.stressCondition)}
                   </span>
                 </div>
               </div>

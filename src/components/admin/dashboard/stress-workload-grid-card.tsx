@@ -20,11 +20,36 @@ interface StressWorkloadGridCardProps {
   cells: GridCell[];
   /** Students left out because they have never checked in. */
   noCheckIn: number;
+  /** Students left out because their latest check-in has no level. */
+  noLevel: number;
+  /** False until the stress score ranges are set. */
+  rangesSet: boolean;
 }
 
-export function StressWorkloadGridCard({ cells, noCheckIn }: StressWorkloadGridCardProps) {
+const STRESS_NAME = { Low: "Low", Medium: "Moderate", High: "High" } as const;
+
+export function StressWorkloadGridCard({
+  cells,
+  noCheckIn,
+  noLevel,
+  rangesSet,
+}: StressWorkloadGridCardProps) {
   const max = Math.max(...cells.map((c) => c.count));
   const rows = [...LEVELS].reverse();
+
+  if (!rangesSet) {
+    return (
+      <ChartCard
+        title="Stress × workload"
+        description="Students in each combination of stress and workload level."
+      >
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          Stress levels aren&apos;t set yet, so students can&apos;t be placed on this grid. It fills
+          in once the score ranges are set in Stress Assessment settings.
+        </p>
+      </ChartCard>
+    );
+  }
 
   return (
     <ChartCard
@@ -33,7 +58,7 @@ export function StressWorkloadGridCard({ cells, noCheckIn }: StressWorkloadGridC
       table={{
         columns: ["Stress \\ Workload", ...LEVELS],
         rows: rows.map((stress) => [
-          stress,
+          STRESS_NAME[stress],
           ...LEVELS.map(
             (workload) =>
               cells.find((c) => c.stress === stress && c.workload === workload)?.count ?? 0,
@@ -50,7 +75,7 @@ export function StressWorkloadGridCard({ cells, noCheckIn }: StressWorkloadGridC
         ))}
         {rows.map((stress) => (
           <div key={stress} className="contents">
-            <span className="flex items-center pr-2 text-muted-foreground">{stress}</span>
+            <span className="flex items-center pr-2 text-muted-foreground">{STRESS_NAME[stress]}</span>
             {LEVELS.map((workload) => {
               const count =
                 cells.find((c) => c.stress === stress && c.workload === workload)?.count ?? 0;
@@ -58,7 +83,7 @@ export function StressWorkloadGridCard({ cells, noCheckIn }: StressWorkloadGridC
               return (
                 <div
                   key={workload}
-                  title={`${stress} stress · ${workload} workload: ${count} student${count === 1 ? "" : "s"}`}
+                  title={`${STRESS_NAME[stress]} stress · ${workload} workload: ${count} student${count === 1 ? "" : "s"}`}
                   className={cn(
                     "flex h-14 items-center justify-center rounded text-lg font-semibold",
                     stepFor(count, max),
@@ -78,6 +103,9 @@ export function StressWorkloadGridCard({ cells, noCheckIn }: StressWorkloadGridC
         Rows are stress (latest check-in).
         {noCheckIn > 0
           ? ` ${noCheckIn} student${noCheckIn === 1 ? " hasn't" : "s haven't"} checked in and ${noCheckIn === 1 ? "isn't" : "aren't"} shown.`
+          : ""}
+        {noLevel > 0
+          ? ` ${noLevel} student${noLevel === 1 ? "'s" : "s'"} latest check-in has no level yet and ${noLevel === 1 ? "isn't" : "aren't"} shown.`
           : ""}
       </p>
     </ChartCard>

@@ -8,8 +8,12 @@ export const NO_STRESSORS_PLACEHOLDER = "No major stressors reported. Nice!";
 
 export const LEVELS = ["Low", "Medium", "High"] as const;
 
-/** A student's stress level, or "None" when they have never checked in. */
-export type CheckInLevel = StressLevel | "None";
+/**
+ * A student's stress level from their latest check-in. "Unclassified" means
+ * they checked in but the result has no level (the score ranges weren't set);
+ * "None" means they have never checked in.
+ */
+export type CheckInLevel = StressLevel | "Unclassified" | "None";
 
 export type StressCounts = Record<CheckInLevel, number>;
 export type WorkloadCounts = Record<WorkloadLevel, number>;
@@ -52,11 +56,21 @@ export function scopeStudents(
 }
 
 export function stressLevelOf(student: StudentRecord): CheckInLevel {
-  return student.lastCheckInAt ? student.stressLevel : "None";
+  if (!student.lastCheckInAt) return "None";
+  return student.stressLevel ?? "Unclassified";
+}
+
+/** Average latest stress score of the students who have checked in, or null. */
+export function averageLatestScore(students: StudentRecord[]): number | null {
+  const scores = students
+    .map((s) => s.stressScore)
+    .filter((score): score is number => score !== null);
+  if (scores.length === 0) return null;
+  return Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length);
 }
 
 export function countStress(students: StudentRecord[]): StressCounts {
-  const counts: StressCounts = { Low: 0, Medium: 0, High: 0, None: 0 };
+  const counts: StressCounts = { Low: 0, Medium: 0, High: 0, Unclassified: 0, None: 0 };
   for (const s of students) counts[stressLevelOf(s)] += 1;
   return counts;
 }

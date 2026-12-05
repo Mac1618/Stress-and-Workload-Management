@@ -100,15 +100,25 @@ instead of crashing. Follow these steps in order.
    and click **Run**. This lets advisers read (never edit) students' tasks,
    so the Class Checklist can export every task. It's safe to re-run.
 9. Open another **New query**, paste in the entire contents of
+   [`supabase/migrations/0008_academic_stress_assessment.sql`](./supabase/migrations/0008_academic_stress_assessment.sql),
+   and click **Run**. This switches the stress check-in to the psychologist's
+   15-statement Academic Stress Assessment: it saves each result's emotional,
+   physical, and cognitive scores and ratings, and clears the old 40 / 60
+   stress cutoffs, since the assessment says its Low / Moderate / High ranges
+   must come from expert review and pilot testing. Until an adviser enters
+   them (Stress Assessment settings), results show scores without a level.
+   It's safe to re-run.
+10. Open another **New query**, paste in the entire contents of
    [`supabase/seed.sql`](./supabase/seed.sql), and click **Run**. This seeds
-   the workload/stress config defaults, the 10 stress questions, the 8
+   the workload config defaults, an empty stress-range setting, the 8
    recommendations, and 3 sample Grade 7 sections (Sampaguita, Rizal,
    Mabini) — everything the app expects to already exist.
 
-> **Already set up?** Run whichever of steps 4–8 you haven't run yet, in
+> **Already set up?** Run whichever of steps 4–9 you haven't run yet, in
 > order (`0003_group_grade_level.sql`, `0004_adviser_task_totals.sql`,
 > `0005_workload_task_counts.sql`, `0006_task_totals_completed.sql`,
-> `0007_adviser_read_tasks.sql`) before starting the updated app.
+> `0007_adviser_read_tasks.sql`, `0008_academic_stress_assessment.sql`) before
+> starting the updated app.
 
 ## 4. Create the two demo accounts
 

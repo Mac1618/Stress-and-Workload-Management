@@ -78,7 +78,7 @@ export function StudentRosterTable({
                   <LevelBadge level={student.workloadLevel} />
                 </td>
                 <td className="py-3 pr-4">
-                  <StressBadge level={stress} />
+                  <StressBadge level={stress} score={student.stressScore} />
                 </td>
                 <td className="py-3 pr-4 text-muted-foreground">
                   {student.tasksPending}

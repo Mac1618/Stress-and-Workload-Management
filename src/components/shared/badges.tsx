@@ -47,7 +47,13 @@ const levelStyles: Record<"Low" | "Medium" | "High", string> = {
   High: "bg-rose-100 text-rose-700",
 };
 
-export function LevelBadge({ level }: { level: "Low" | "Medium" | "High" }) {
+export function LevelBadge({
+  level,
+  label = level,
+}: {
+  level: "Low" | "Medium" | "High";
+  label?: string;
+}) {
   return (
     <span
       className={cn(
@@ -55,21 +61,34 @@ export function LevelBadge({ level }: { level: "Low" | "Medium" | "High" }) {
         levelStyles[level],
       )}
     >
-      {level}
+      {label}
     </span>
   );
 }
 
-/** Stress from a student's latest check-in, or "No check-in" when there isn't one. */
-export function StressBadge({ level }: { level: "Low" | "Medium" | "High" | "None" }) {
-  if (level === "None") {
+const neutralBadge =
+  "inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground";
+
+/**
+ * Stress from a student's latest check-in: its level ("Moderate" for the
+ * middle one), its score when it has no level yet, or "No check-in".
+ */
+export function StressBadge({
+  level,
+  score,
+}: {
+  level: "Low" | "Medium" | "High" | "Unclassified" | "None";
+  score?: number | null;
+}) {
+  if (level === "None") return <span className={neutralBadge}>No check-in</span>;
+  if (level === "Unclassified") {
     return (
-      <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-        No check-in
+      <span className={neutralBadge} title="No level yet: the score ranges aren't set">
+        {score === null || score === undefined ? "No level yet" : `Score ${score}`}
       </span>
     );
   }
-  return <LevelBadge level={level} />;
+  return <LevelBadge level={level} label={level === "Medium" ? "Moderate" : level} />;
 }
 
 const accountStatusStyles: Record<AccountStatus, string> = {

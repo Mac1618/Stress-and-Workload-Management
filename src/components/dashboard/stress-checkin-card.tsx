@@ -5,9 +5,10 @@ import { ArrowRight, Heart } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateShort } from "@/lib/format";
+import { stressLevelLabel } from "@/lib/stress-assessment";
 import type { StressResult } from "@/types/stress-result";
 
-const LEVEL_STYLES: Record<StressResult["level"], string> = {
+const LEVEL_STYLES: Record<NonNullable<StressResult["level"]>, string> = {
   Low: "bg-emerald-100 text-emerald-700",
   Medium: "bg-amber-100 text-amber-700",
   High: "bg-rose-100 text-rose-700",
@@ -26,7 +27,7 @@ export function StressCheckinCard({ history }: { history: StressResult[] }) {
   return (
     <Card className="gap-4">
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle className="text-base">Recent Stress Check-in</CardTitle>
+        <CardTitle className="text-base">Recent Stress Assessments</CardTitle>
         <Link
           href="/stress-assessment"
           className="flex items-center gap-1 text-sm font-medium text-emerald-600 hover:underline"
@@ -45,18 +46,18 @@ export function StressCheckinCard({ history }: { history: StressResult[] }) {
               </div>
               <span
                 className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  LEVEL_STYLES[latest.level]
+                  latest.level ? LEVEL_STYLES[latest.level] : "bg-muted text-muted-foreground"
                 }`}
               >
-                {latest.level}
+                {latest.level ? stressLevelLabel(latest.level) : `Score ${latest.score} / 100`}
               </span>
             </div>
 
             <div className="flex gap-2">
               <div className="flex flex-col justify-between py-1 text-[11px] text-muted-foreground">
-                <span>High</span>
-                <span>Moderate</span>
-                <span>Low</span>
+                <span>100</span>
+                <span>50</span>
+                <span>0</span>
               </div>
               <div className="h-20 flex-1">
                 <ResponsiveContainer width="100%" height="100%">

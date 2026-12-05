@@ -22,9 +22,11 @@ export interface StudentRecord {
   status: AccountStatus;
   registeredOn: string;
   workloadLevel: WorkloadLevel;
-  // "Low" when the student has never checked in — check lastCheckInAt to
-  // tell "low stress" apart from "no check-in yet".
-  stressLevel: StressLevel;
+  // From the latest check-in. Null when there's no check-in yet, or when that
+  // check-in was taken before the score ranges were set (no level, just a score).
+  stressLevel: StressLevel | null;
+  /** Latest overall stress score, 0–100; null before the first check-in. */
+  stressScore: number | null;
   lastCheckInAt: string | null;
   tasksPending: number;
   tasksOverdue: number;

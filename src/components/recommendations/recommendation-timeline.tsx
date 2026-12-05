@@ -4,7 +4,10 @@ import type { RecommendationNode } from "@/types/recommendation";
 function conditionLabel(node: RecommendationNode): string | null {
   const parts: string[] = [];
   if (node.workloadCondition !== "Any") parts.push(`${node.workloadCondition} Workload`);
-  if (node.stressCondition !== "Any") parts.push(`${node.stressCondition} Stress`);
+  // The stress assessment calls the middle level "Moderate".
+  if (node.stressCondition !== "Any") {
+    parts.push(`${node.stressCondition === "Medium" ? "Moderate" : node.stressCondition} Stress`);
+  }
   return parts.length > 0 ? `For: ${parts.join(" · ")}` : null;
 }
 

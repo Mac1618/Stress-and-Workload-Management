@@ -26,7 +26,7 @@ export function RequireStressCheckin({ children }: { children: React.ReactNode }
     return (
       <div className="flex min-h-[60vh] w-full items-center justify-center">
         <p className="text-sm text-muted-foreground">
-          Redirecting to your required stress check-in...
+          Redirecting to your stress assessment...
         </p>
       </div>
     );

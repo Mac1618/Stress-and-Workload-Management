@@ -18,12 +18,14 @@ import {
   LEVEL_COLOR,
 } from "@/components/admin/dashboard/chart-theme";
 import type { WeeklyStressPoint } from "@/lib/adviser-dashboard";
+import { stressLevelLabel, type StressRanges } from "@/lib/stress-assessment";
 import type { StressLevel } from "@/types/group";
 
 interface StressTrendCardProps {
   weeks: WeeklyStressPoint[];
-  thresholds: { lowMax: number; mediumMax: number };
-  levelOf: (score: number) => StressLevel;
+  /** Null until the score ranges are set: no shaded bands, no levels. */
+  ranges: StressRanges | null;
+  levelOf: (score: number) => StressLevel | null;
 }
 
 function weekLabel(weekStart: string): string {
@@ -31,20 +33,28 @@ function weekLabel(weekStart: string): string {
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function StressTrendCard({ weeks, thresholds, levelOf }: StressTrendCardProps) {
+export function StressTrendCard({ weeks, ranges, levelOf }: StressTrendCardProps) {
   const data = weeks.map((w) => ({ ...w, label: weekLabel(w.weekStart) }));
   const hasData = weeks.some((w) => w.checkIns > 0);
+  const levelText = (score: number) => {
+    const level = levelOf(score);
+    return level ? stressLevelLabel(level) : "—";
+  };
 
   return (
     <ChartCard
       title="Average stress score by week"
-      description="All check-ins that week, 0–100. Shaded bands are your Low / Medium / High thresholds."
+      description={
+        ranges
+          ? "All check-ins that week, 0–100. Shaded bands are the Low / Moderate / High ranges."
+          : "All check-ins that week, 0–100. Levels appear once the score ranges are set."
+      }
       table={{
         columns: ["Week of", "Average score", "Level", "Check-ins"],
         rows: data.map((w) => [
           w.label,
           w.average ?? "—",
-          w.average === null ? "—" : levelOf(w.average),
+          w.average === null ? "—" : levelText(w.average),
           w.checkIns,
         ]),
       }}
@@ -53,19 +63,23 @@ export function StressTrendCard({ weeks, thresholds, levelOf }: StressTrendCardP
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-              <ReferenceArea y1={0} y2={thresholds.lowMax} fill={LEVEL_COLOR.Low} fillOpacity={0.07} />
-              <ReferenceArea
-                y1={thresholds.lowMax}
-                y2={thresholds.mediumMax}
-                fill={LEVEL_COLOR.Medium}
-                fillOpacity={0.07}
-              />
-              <ReferenceArea
-                y1={thresholds.mediumMax}
-                y2={100}
-                fill={LEVEL_COLOR.High}
-                fillOpacity={0.07}
-              />
+              {ranges ? (
+                <>
+                  <ReferenceArea y1={0} y2={ranges.lowMax} fill={LEVEL_COLOR.Low} fillOpacity={0.07} />
+                  <ReferenceArea
+                    y1={ranges.lowMax}
+                    y2={ranges.mediumMax}
+                    fill={LEVEL_COLOR.Medium}
+                    fillOpacity={0.07}
+                  />
+                  <ReferenceArea
+                    y1={ranges.mediumMax}
+                    y2={100}
+                    fill={LEVEL_COLOR.High}
+                    fillOpacity={0.07}
+                  />
+                </>
+              ) : null}
               <CartesianGrid vertical={false} stroke={GRID_COLOR} />
               <XAxis
                 dataKey="label"
@@ -93,7 +107,8 @@ export function StressTrendCard({ weeks, thresholds, levelOf }: StressTrendCardP
                         <p className="text-muted-foreground">No check-ins</p>
                       ) : (
                         <p className="text-muted-foreground">
-                          Average {point.average} · {levelOf(point.average)} ·{" "}
+                          Average {point.average}
+                          {levelOf(point.average) ? ` · ${levelText(point.average)}` : ""} ·{" "}
                           {point.checkIns} check-in{point.checkIns === 1 ? "" : "s"}
                         </p>
                       )}

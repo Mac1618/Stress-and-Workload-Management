@@ -60,7 +60,7 @@ export function ChecklistTable({ students, now }: ChecklistTableProps) {
                   <LevelBadge level={student.workloadLevel} />
                 </td>
                 <td className="py-2.5 pr-4">
-                  <StressBadge level={stressLevelOf(student)} />
+                  <StressBadge level={stressLevelOf(student)} score={student.stressScore} />
                 </td>
                 <td
                   className={cn(

@@ -1,67 +1,69 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Info, Lock } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { CardSkeleton } from "@/components/shared/skeletons";
-import { useAction, useRowAction } from "@/lib/use-action";
 import { useStressConfig } from "@/context/stress-config-context";
+import { useAction } from "@/lib/use-action";
+import { ASSESSMENT_SECTIONS, RATING_SCALE } from "@/lib/stress-assessment";
+
+function rangeText(min: number, max: number) {
+  return min === max ? String(min) : `${min}–${max}`;
+}
 
 export default function AdminStressAssessmentPage() {
-  const {
-    config,
-    loading,
-    totalPoints,
-    updateThresholds,
-    addQuestion,
-    editQuestion,
-    saveQuestion,
-    removeQuestion,
-  } = useStressConfig();
+  const { config, loading, updateRanges, clearRanges } = useStressConfig();
+  const save = useAction(updateRanges);
+  const clear = useAction(clearRanges);
 
-  const saveThresholds = useAction(updateThresholds);
-  const createQuestion = useAction(addQuestion);
-  const persistQuestion = useRowAction(saveQuestion);
-  const dropQuestion = useRowAction(removeQuestion);
+  // null = untouched, so the inputs follow the saved values until edited.
+  const [lowInput, setLowInput] = useState<string | null>(null);
+  const [mediumInput, setMediumInput] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState("");
 
-  // null means "not edited yet, follow the saved config" — the real config
-  // lands after the first render, so seeding useState would pin the defaults.
-  const [lowMaxInput, setLowMaxInput] = useState<string | null>(null);
-  const [mediumMaxInput, setMediumMaxInput] = useState<string | null>(null);
-  const [savedThresholds, setSavedThresholds] = useState(false);
+  const low = lowInput ?? (config.ranges ? String(config.ranges.lowMax) : "");
+  const medium = mediumInput ?? (config.ranges ? String(config.ranges.mediumMax) : "");
+  const lowNumber = Number(low);
+  const mediumNumber = Number(medium);
+  const typed = low !== "" && medium !== "";
+  const preview =
+    typed && Number.isInteger(lowNumber) && Number.isInteger(mediumNumber) && mediumNumber > lowNumber
+      ? [
+          `Low: 0–${lowNumber}`,
+          `Moderate: ${lowNumber + 1}–${mediumNumber}`,
+          `High: ${mediumNumber + 1}–100`,
+        ]
+      : null;
 
-  const lowMax = lowMaxInput ?? String(config.thresholds.lowMax);
-  const mediumMax = mediumMaxInput ?? String(config.thresholds.mediumMax);
-  const setLowMax = setLowMaxInput;
-  const setMediumMax = setMediumMaxInput;
-  const [newQuestion, setNewQuestion] = useState("");
-  const [newPoints, setNewPoints] = useState("10");
-
-  async function handleSaveThresholds() {
-    setSavedThresholds(false);
-    const result = await saveThresholds.run({
-      lowMax: Number(lowMax),
-      mediumMax: Number(mediumMax),
-    });
-    if (result.ok) setSavedThresholds(true);
+  async function handleSave() {
+    setSavedNote("");
+    const result = await save.run({ lowMax: lowNumber, mediumMax: mediumNumber });
+    if (result.ok) {
+      setLowInput(null);
+      setMediumInput(null);
+      setSavedNote("Ranges saved. New results get a level from now on.");
+    }
   }
 
-  async function handleAddQuestion() {
-    const result = await createQuestion.run(newQuestion, Number(newPoints));
-    if (!result.ok) return;
-    setNewQuestion("");
-    setNewPoints("10");
+  async function handleClear() {
+    setSavedNote("");
+    const result = await clear.run();
+    if (result.ok) {
+      setLowInput(null);
+      setMediumInput(null);
+      setSavedNote("Ranges cleared. New results show scores only.");
+    }
   }
 
   const header = (
     <PageHeader
       title="Stress Assessment Settings"
-      subtitle="Edit the questionnaire and the Low/Medium/High score thresholds."
+      subtitle="The Academic Stress Assessment students take every two weeks, and its score ranges."
     />
   );
 
@@ -69,7 +71,7 @@ export default function AdminStressAssessmentPage() {
     return (
       <div className="space-y-6">
         {header}
-        <CardSkeleton bodyClassName="h-32" />
+        <CardSkeleton bodyClassName="h-40" />
         <CardSkeleton bodyClassName="h-80" />
       </div>
     );
@@ -81,46 +83,79 @@ export default function AdminStressAssessmentPage() {
 
       <Card className="gap-4">
         <CardHeader>
-          <CardTitle className="text-base">Score Thresholds</CardTitle>
-          <CardDescription>Score is computed on a scale of 0 to 100.</CardDescription>
+          <CardTitle className="text-base">Stress level ranges</CardTitle>
+          <CardDescription>
+            Overall scores run from 0 to 100. These ranges turn a score into Low, Moderate, or
+            High.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex items-start gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <p>
+              The assessment&apos;s guidelines say these ranges must be established and justified
+              through an interpretation framework, expert review, and pilot testing. Enter them
+              only once they have been. Until then, students and this dashboard see scores
+              without a level.
+            </p>
+          </div>
+
+          <p className="text-sm">
+            <span className="font-medium">Status: </span>
+            {config.ranges ? (
+              <span>
+                Low 0–{config.ranges.lowMax}, Moderate {config.ranges.lowMax + 1}–
+                {config.ranges.mediumMax}, High {config.ranges.mediumMax + 1}–100.
+              </span>
+            ) : (
+              <span className="text-muted-foreground">Not set. Results show scores only.</span>
+            )}
+          </p>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="stress-low-max">Low: 1 to</Label>
+              <Label htmlFor="stress-low-max">Low goes up to</Label>
               <Input
                 id="stress-low-max"
                 type="number"
-                min={1}
-                max={99}
-                value={lowMax}
-                onChange={(e) => setLowMax(e.target.value)}
+                min={0}
+                max={98}
+                step={1}
+                value={low}
+                onChange={(e) => setLowInput(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="stress-medium-max">Medium: {lowMax || "?"} to</Label>
+              <Label htmlFor="stress-medium-max">Moderate goes up to</Label>
               <Input
                 id="stress-medium-max"
                 type="number"
                 min={1}
                 max={99}
-                value={mediumMax}
-                onChange={(e) => setMediumMax(e.target.value)}
+                step={1}
+                value={medium}
+                onChange={(e) => setMediumInput(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
-                High is anything above this, up to 100.
-              </p>
+              <p className="text-xs text-muted-foreground">High is anything above this, up to 100.</p>
             </div>
           </div>
-          {saveThresholds.error ? (
-            <p className="text-sm text-rose-600">{saveThresholds.error}</p>
+
+          {preview ? (
+            <p className="text-sm text-muted-foreground">{preview.join(" · ")}</p>
           ) : null}
-          <div className="flex items-center justify-end gap-3">
-            {savedThresholds && !saveThresholds.pending ? (
-              <span className="text-sm font-medium text-emerald-700">Thresholds saved ✓</span>
+          {save.error || clear.error ? (
+            <p className="text-sm text-rose-600">{save.error || clear.error}</p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {savedNote ? <span className="text-sm font-medium text-emerald-700">{savedNote}</span> : null}
+            {config.ranges ? (
+              <Button variant="outline" onClick={handleClear} loading={clear.pending}>
+                {clear.pending ? "Clearing..." : "Clear ranges"}
+              </Button>
             ) : null}
-            <Button onClick={handleSaveThresholds} loading={saveThresholds.pending}>
-              {saveThresholds.pending ? "Saving..." : "Save Thresholds"}
+            <Button onClick={handleSave} loading={save.pending} disabled={!typed}>
+              {save.pending ? "Saving..." : "Save ranges"}
             </Button>
           </div>
         </CardContent>
@@ -128,105 +163,44 @@ export default function AdminStressAssessmentPage() {
 
       <Card className="gap-4">
         <CardHeader>
-          <CardTitle className="text-base">Questionnaire</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Lock className="h-4 w-4 text-muted-foreground" />
+            Questionnaire
+          </CardTitle>
           <CardDescription>
-            Each question contributes up to its point value to the final score
-            (max 100 total).
+            15 statements written by the school&apos;s psychologist, rated 0–10 for the past two
+            weeks. They can&apos;t be edited here, because the scoring depends on exactly five
+            statements per area.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2.5">
-            <p className="text-sm text-muted-foreground">Total points across all questions</p>
-            <p
-              className={cn(
-                "text-sm font-semibold",
-                totalPoints === 100 ? "text-emerald-600" : "text-rose-600",
-              )}
-            >
-              {totalPoints} / 100
-            </p>
-          </div>
+        <CardContent className="space-y-6">
+          {ASSESSMENT_SECTIONS.map((section) => (
+            <div key={section.dimension} className="space-y-2">
+              <h3 className="text-sm font-semibold">
+                {section.letter}. {section.title}
+              </h3>
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+                {section.items.map((item) => (
+                  <li key={item.id}>{item.text}</li>
+                ))}
+              </ol>
+            </div>
+          ))}
 
-          <div className="space-y-2">
-            {config.questions.map((question, index) => (
-              <div
-                key={question.id}
-                className="flex flex-col gap-2 rounded-lg border px-3 py-3 sm:flex-row sm:items-center"
-              >
-                <span className="text-sm font-medium text-muted-foreground sm:w-6">
-                  {index + 1}.
-                </span>
-                {/* Edits are local while typing and written on blur, so a
-                    question isn't saved once per keystroke. */}
-                <Input
-                  value={question.text}
-                  onChange={(e) => editQuestion(question.id, { text: e.target.value })}
-                  onBlur={() => persistQuestion.run(question.id, question.id)}
-                  className="flex-1"
-                />
-                <Input
-                  type="number"
-                  min={1}
-                  value={question.points}
-                  onChange={(e) =>
-                    editQuestion(question.id, { points: Number(e.target.value) || 0 })
-                  }
-                  onBlur={() => persistQuestion.run(question.id, question.id)}
-                  className="w-full sm:w-24"
-                />
-                <span className="w-14 shrink-0 text-xs text-muted-foreground">
-                  {persistQuestion.pendingId === question.id ? "Saving..." : ""}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => dropQuestion.run(question.id, question.id)}
-                  loading={dropQuestion.pendingId === question.id}
-                  disabled={config.questions.length <= 1}
-                >
-                  {dropQuestion.pendingId === question.id ? null : (
-                    <Trash2 className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
-            ))}
+          <div className="space-y-2 border-t pt-4">
+            <h3 className="text-sm font-semibold">Scoring</h3>
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              <li>Each area: total of its 5 ratings ÷ 50 × 100.</li>
+              <li>Overall: total of all 15 ratings ÷ 150 × 100.</li>
+              <li>
+                Rating scale:{" "}
+                {RATING_SCALE.map((r) => `${rangeText(r.min, r.max)} ${r.label.toLowerCase()}`).join(
+                  ", ",
+                )}
+                .
+              </li>
+            </ul>
           </div>
-
-          {persistQuestion.error ? (
-            <p className="text-sm text-rose-600">{persistQuestion.error}</p>
-          ) : null}
-          {dropQuestion.error ? (
-            <p className="text-sm text-rose-600">{dropQuestion.error}</p>
-          ) : null}
-
-          <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center">
-            <Input
-              placeholder="New question text..."
-              value={newQuestion}
-              onChange={(e) => setNewQuestion(e.target.value)}
-              className="flex-1"
-            />
-            <Input
-              type="number"
-              min={1}
-              value={newPoints}
-              onChange={(e) => setNewPoints(e.target.value)}
-              className="w-full sm:w-24"
-            />
-            <Button
-              variant="outline"
-              className="gap-1.5"
-              onClick={handleAddQuestion}
-              loading={createQuestion.pending}
-            >
-              {createQuestion.pending ? null : <Plus className="h-4 w-4" />}
-              {createQuestion.pending ? "Adding..." : "Add Question"}
-            </Button>
-          </div>
-          {createQuestion.error ? (
-            <p className="text-sm text-rose-600">{createQuestion.error}</p>
-          ) : null}
         </CardContent>
       </Card>
     </div>

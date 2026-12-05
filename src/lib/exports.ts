@@ -2,6 +2,7 @@
 // advisers (the students on the Class Checklist). Pure, with relative
 // imports only, so `node --test` can run it directly.
 import { NO_STRESSORS_PLACEHOLDER, stressLevelOf } from "./adviser-dashboard.ts";
+import type { DimensionScores } from "./stress-assessment.ts";
 import { toCsv, type CsvValue } from "./csv.ts";
 import { workloadPercentOn } from "./stress-trend.ts";
 import type { Group, StudentRecord } from "../types/group.ts";
@@ -17,9 +18,25 @@ export interface StudentTask extends Task {
 export interface StudentCheckIn {
   userId: string;
   score: number;
-  level: string;
+  level: string | null;
+  /** Null for check-ins from the old questionnaire. */
+  dimensions: DimensionScores | null;
   topStressors: string[];
   createdAt: string;
+}
+
+/** "Moderate" for the middle level, and a plain note when there's no level yet. */
+function stressLevelCell(level: string | null): string {
+  if (level === null) return "No level yet";
+  return level === "Medium" ? "Moderate" : level;
+}
+
+const DIMENSION_HEADERS = ["Emotional (0–100)", "Physical (0–100)", "Cognitive (0–100)"];
+
+function dimensionCells(dimensions: DimensionScores | null): CsvValue[] {
+  return dimensions
+    ? [dimensions.emotional, dimensions.physical, dimensions.cognitive]
+    : ["", "", ""];
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -90,7 +107,8 @@ export function myCheckInsCsv(
     r.dateIso,
     r.time.replace(/\s/g, " "),
     r.score,
-    r.level,
+    stressLevelCell(r.level),
+    ...dimensionCells(r.dimensions),
     stressorsCell(r.topStressors),
     workloadPercentOn(tasks, r.dateIso, capacityMaxTasks),
   ]);
@@ -98,8 +116,9 @@ export function myCheckInsCsv(
     [
       "Date",
       "Time",
-      "Stress score (out of 100)",
+      "Overall stress score (0–100)",
       "Stress level",
+      ...DIMENSION_HEADERS,
       "Top stressors",
       "Workload that day (% of capacity)",
     ],
@@ -143,7 +162,8 @@ export function classSummaryCsv(students: StudentRecord[], groups: Group[]): str
       s.tasksOverdue,
       s.tasksCompleted,
       s.workloadLevel,
-      stress === "None" ? "No check-in" : stress,
+      stress === "None" ? "No check-in" : stressLevelCell(s.stressLevel),
+      s.stressScore ?? "",
       s.lastCheckInAt ? localDateIso(new Date(s.lastCheckInAt)) : "Never",
     ];
   });
@@ -155,6 +175,7 @@ export function classSummaryCsv(students: StudentRecord[], groups: Group[]): str
       "Completed tasks",
       "Workload level",
       "Stress level",
+      "Latest stress score (0–100)",
       "Last check-in",
     ],
     rows,
@@ -180,7 +201,8 @@ export function classCheckInsCsv(
         localDateIso(at),
         localTime(at),
         c.score,
-        c.level,
+        stressLevelCell(c.level),
+        ...dimensionCells(c.dimensions),
         stressorsCell(c.topStressors),
       ]);
     }
@@ -190,8 +212,9 @@ export function classCheckInsCsv(
       ...STUDENT_HEADERS,
       "Date",
       "Time",
-      "Stress score (out of 100)",
+      "Overall stress score (0–100)",
       "Stress level",
+      ...DIMENSION_HEADERS,
       "Top stressors",
     ],
     rows,

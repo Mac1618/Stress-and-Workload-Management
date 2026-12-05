@@ -103,7 +103,7 @@ async function fetchGroupsAndStudents(
     fetchTaskTotals(supabase, isAdviser),
     supabase
       .from("stress_results")
-      .select("user_id, level, created_at")
+      .select("user_id, level, score, created_at")
       .order("created_at", { ascending: false }),
   ]);
 
@@ -111,12 +111,13 @@ async function fetchGroupsAndStudents(
 
   const latestStressByUser = new Map<
     string,
-    { level: StudentRecord["stressLevel"]; createdAt: string }
+    { level: StudentRecord["stressLevel"]; score: number; createdAt: string }
   >();
   for (const row of stressRes.data ?? []) {
     if (!latestStressByUser.has(row.user_id)) {
       latestStressByUser.set(row.user_id, {
-        level: row.level as StudentRecord["stressLevel"],
+        level: (row.level ?? null) as StudentRecord["stressLevel"],
+        score: row.score,
         createdAt: row.created_at,
       });
     }
@@ -135,7 +136,8 @@ async function fetchGroupsAndStudents(
         status: p.status,
         registeredOn: p.created_at,
         workloadLevel: computeWorkloadLevel(tasks?.openTasks ?? 0),
-        stressLevel: latestStress?.level ?? "Low",
+        stressLevel: latestStress?.level ?? null,
+        stressScore: latestStress?.score ?? null,
         lastCheckInAt: latestStress?.createdAt ?? null,
         tasksPending: tasks?.openTasks ?? 0,
         tasksOverdue: tasks?.overdueTasks ?? 0,

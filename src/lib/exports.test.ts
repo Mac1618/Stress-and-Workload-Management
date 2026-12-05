@@ -35,6 +35,7 @@ function student(overrides: Partial<StudentRecord>): StudentRecord {
     tasksPending: 0,
     tasksOverdue: 0,
     tasksCompleted: 0,
+    stressScore: null,
     ...overrides,
   };
 }
@@ -86,16 +87,34 @@ test("localTime is a plain 12-hour clock", () => {
 
 test("myCheckInsCsv lists check-ins oldest first with that day's workload", () => {
   const history: StressResult[] = [
-    { id: "b", score: 70, level: "High", date: "", time: "8:00 PM", dateIso: "2026-11-24", topStressors: ["Exams", "Sleep"] },
-    { id: "a", score: 20, level: "Low", date: "", time: "7:15 AM", dateIso: "2026-11-21", topStressors: [NO_STRESSORS_PLACEHOLDER] },
+    {
+      id: "b",
+      score: 70,
+      level: null,
+      date: "",
+      time: "8:00 PM",
+      dateIso: "2026-11-24",
+      topStressors: ["Exams", "Sleep"],
+      dimensions: { emotional: 80, physical: 60, cognitive: 70 },
+    },
+    {
+      id: "a",
+      score: 20,
+      level: "Medium",
+      date: "",
+      time: "7:15 AM",
+      dateIso: "2026-11-21",
+      topStressors: [NO_STRESSORS_PLACEHOLDER],
+      dimensions: null, // old questionnaire
+    },
   ];
   // Open on the 24th (created before, due after), not on the 21st.
   const tasks: Task[] = [task({ createdDate: "2026-11-22", dueDate: "2026-11-30" })];
 
   assert.deepEqual(lines(myCheckInsCsv(history, tasks, 10)), [
-    "Date,Time,Stress score (out of 100),Stress level,Top stressors,Workload that day (% of capacity)",
-    "2026-11-21,7:15 AM,20,Low,,0",
-    "2026-11-24,8:00 PM,70,High,Exams; Sleep,10",
+    "Date,Time,Overall stress score (0–100),Stress level,Emotional (0–100),Physical (0–100),Cognitive (0–100),Top stressors,Workload that day (% of capacity)",
+    "2026-11-21,7:15 AM,20,Moderate,,,,,0",
+    "2026-11-24,8:00 PM,70,No level yet,80,60,70,Exams; Sleep,10",
   ]);
 });
 
@@ -120,6 +139,7 @@ test("classSummaryCsv writes one row per student with section and levels", () =>
     [
       student({
         stressLevel: "High",
+        stressScore: 72,
         lastCheckInAt: new Date(2026, 10, 24, 9).toISOString(),
         tasksPending: 4,
         tasksOverdue: 1,
@@ -127,13 +147,22 @@ test("classSummaryCsv writes one row per student with section and levels", () =>
         workloadLevel: "Medium",
       }),
       student({ id: "s2", name: "Ben Reyes", email: "ben@school.edu.ph", groupId: null }),
+      student({
+        id: "s3",
+        name: "Cy Lim",
+        email: "cy@school.edu.ph",
+        stressLevel: null, // checked in before the score ranges were set
+        stressScore: 41,
+        lastCheckInAt: new Date(2026, 10, 23, 9).toISOString(),
+      }),
     ],
     groups,
   );
   assert.deepEqual(lines(csv), [
-    "Student,Email,Grade,Section,Unfinished tasks,Overdue tasks,Completed tasks,Workload level,Stress level,Last check-in",
-    "Ana Cruz,ana@school.edu.ph,7,Sampaguita,4,1,9,Medium,High,2026-11-24",
-    "Ben Reyes,ben@school.edu.ph,,Not in a section,0,0,0,Low,No check-in,Never",
+    "Student,Email,Grade,Section,Unfinished tasks,Overdue tasks,Completed tasks,Workload level,Stress level,Latest stress score (0–100),Last check-in",
+    "Ana Cruz,ana@school.edu.ph,7,Sampaguita,4,1,9,Medium,High,72,2026-11-24",
+    "Ben Reyes,ben@school.edu.ph,,Not in a section,0,0,0,Low,No check-in,,Never",
+    "Cy Lim,cy@school.edu.ph,7,Sampaguita,0,0,0,Low,No level yet,41,2026-11-23",
   ]);
 });
 
@@ -141,17 +170,18 @@ test("class exports keep only the given students, in their order", () => {
   const ana = student({});
   const ben = student({ id: "s2", name: "Ben Reyes", email: "ben@school.edu.ph" });
   const at = (day: number) => new Date(2026, 10, day, 9).toISOString();
+  const dims = { emotional: 60, physical: 40, cognitive: 50 };
   const checkIns = [
-    { userId: "s1", score: 60, level: "Medium", topStressors: ["Exams"], createdAt: at(24) },
-    { userId: "s2", score: 30, level: "Low", topStressors: [], createdAt: at(23) },
-    { userId: "s1", score: 80, level: "High", topStressors: [], createdAt: at(20) },
-    { userId: "hidden", score: 99, level: "High", topStressors: [], createdAt: at(20) },
+    { userId: "s1", score: 60, level: "Medium", dimensions: dims, topStressors: ["Exams"], createdAt: at(24) },
+    { userId: "s2", score: 30, level: null, dimensions: dims, topStressors: [], createdAt: at(23) },
+    { userId: "s1", score: 80, level: "High", dimensions: null, topStressors: [], createdAt: at(20) },
+    { userId: "hidden", score: 99, level: "High", dimensions: null, topStressors: [], createdAt: at(20) },
   ];
 
   assert.deepEqual(lines(classCheckInsCsv(checkIns, [ben, ana], groups)).slice(1), [
-    "Ben Reyes,ben@school.edu.ph,7,Sampaguita,2026-11-23,9:00 AM,30,Low,",
-    "Ana Cruz,ana@school.edu.ph,7,Sampaguita,2026-11-20,9:00 AM,80,High,",
-    "Ana Cruz,ana@school.edu.ph,7,Sampaguita,2026-11-24,9:00 AM,60,Medium,Exams",
+    "Ben Reyes,ben@school.edu.ph,7,Sampaguita,2026-11-23,9:00 AM,30,No level yet,60,40,50,",
+    "Ana Cruz,ana@school.edu.ph,7,Sampaguita,2026-11-20,9:00 AM,80,High,,,,",
+    "Ana Cruz,ana@school.edu.ph,7,Sampaguita,2026-11-24,9:00 AM,60,Moderate,60,40,50,Exams",
   ]);
 
   const tasks = [

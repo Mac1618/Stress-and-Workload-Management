@@ -15,9 +15,10 @@ import { useTasks } from "@/context/tasks-context";
 import { useStressResults } from "@/context/stress-results-context";
 import { useWorkloadConfig } from "@/context/workload-config-context";
 import { getTodayIso } from "@/lib/date";
+import { useStressConfig } from "@/context/stress-config-context";
+import { stressLevelLabel } from "@/lib/stress-assessment";
 import {
   buildTrendPoints,
-  getStressLabel,
   getStressSummary,
   getWorkloadSummary,
   type TrendPoint,
@@ -50,21 +51,19 @@ function buildInsight(points: TrendPoint[]): string {
   const calm = points.filter((p) => p.workload < 60);
   if (busy.length === 0 || calm.length === 0) {
     const summary = getStressSummary(points);
-    return `Your average stress this period is ${summary.average} out of 5 (${getStressLabel(
-      summary.average,
-    ).toLowerCase()}).`;
+    return `Your average stress score this period is ${summary.average} out of 100.`;
   }
 
   const avg = (list: TrendPoint[]) =>
     list.reduce((sum, p) => sum + p.stress, 0) / list.length;
   const busyAvg = avg(busy);
   const calmAvg = avg(calm);
-  const delta = Math.round((busyAvg - calmAvg) * 10) / 10;
+  const delta = Math.round(busyAvg - calmAvg);
 
-  if (delta >= 0.3) {
+  if (delta >= 6) {
     return `Your stress runs about ${delta} points higher on days your workload is above 60% of capacity.`;
   }
-  if (delta <= -0.3) {
+  if (delta <= -6) {
     return `Interestingly, your stress is lower on your busier days — a full schedule seems to suit you.`;
   }
   return "Your stress stays fairly steady regardless of how heavy your workload gets.";
@@ -74,9 +73,14 @@ export default function GraphsReportsPage() {
   const { tasks, loading: tasksLoading } = useTasks();
   const { history, loading: stressLoading } = useStressResults();
   const { config, loading: configLoading } = useWorkloadConfig();
+  const {
+    config: stressConfig,
+    computeStressLevel,
+    loading: stressConfigLoading,
+  } = useStressConfig();
   const [range, setRange] = useState<Range>("This Month");
 
-  const loading = tasksLoading || stressLoading || configLoading;
+  const loading = tasksLoading || stressLoading || configLoading || stressConfigLoading;
 
   const todayIso = getTodayIso();
   const startIso = rangeStartIso(range, todayIso);
@@ -91,6 +95,8 @@ export default function GraphsReportsPage() {
   const overdue = tasksInRange.filter((t) => t.status === "Overdue").length;
 
   const stressSummary = getStressSummary(points);
+  const averageLevel = computeStressLevel(stressSummary.average);
+  const averageStressSublabel = averageLevel ? stressLevelLabel(averageLevel) : "Out of 100";
   const workloadSummary = getWorkloadSummary(points);
   const hasData = points.length > 0;
 
@@ -127,9 +133,9 @@ export default function GraphsReportsPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <WorkloadStatCard
-          label="Average Stress Level"
-          value={hasData ? `${stressSummary.average} / 5` : "—"}
-          sublabel={hasData ? getStressLabel(stressSummary.average) : "No check-ins yet"}
+          label="Average Stress Score"
+          value={hasData ? `${stressSummary.average} / 100` : "—"}
+          sublabel={hasData ? averageStressSublabel : "No assessments yet"}
           icon={Frown}
           iconWrapClassName="bg-violet-100"
           iconClassName="text-violet-600"
@@ -165,7 +171,7 @@ export default function GraphsReportsPage() {
 
       {hasData ? (
         <>
-          <StressOverTimeCard data={points} />
+          <StressOverTimeCard data={points} ranges={stressConfig.ranges} />
           <WorkloadOverTimeCard data={points} />
           <StressVsWorkloadCard data={points} />
         </>

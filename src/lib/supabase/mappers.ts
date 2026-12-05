@@ -1,7 +1,6 @@
 import type { Task, TaskPriority, TaskStatus } from "@/types/task";
 import type { Notification, NotificationType } from "@/types/notification";
 import type { StressResult } from "@/types/stress-result";
-import type { StressQuestion } from "@/types/stress-config";
 import type { WorkloadConfig } from "@/types/workload-config";
 import type { RecommendationCondition, RecommendationNode } from "@/types/recommendation";
 import type { Group } from "@/types/group";
@@ -90,9 +89,13 @@ export function rowToNotification(row: NotificationRow): Notification {
 export interface StressResultRow {
   id: string;
   score: number;
-  level: "Low" | "Medium" | "High";
+  level: "Low" | "Medium" | "High" | null;
   top_stressors: string[];
   created_at: string;
+  // Added in migration 0008; null for check-ins from the old questionnaire.
+  emotional_score?: number | null;
+  physical_score?: number | null;
+  cognitive_score?: number | null;
 }
 
 export function rowToStressResult(row: StressResultRow): StressResult {
@@ -105,6 +108,14 @@ export function rowToStressResult(row: StressResultRow): StressResult {
     score: row.score,
     level: row.level,
     topStressors: row.top_stressors,
+    dimensions:
+      row.emotional_score != null && row.physical_score != null && row.cognitive_score != null
+        ? {
+            emotional: row.emotional_score,
+            physical: row.physical_score,
+            cognitive: row.cognitive_score,
+          }
+        : null,
     dateIso: `${yyyy}-${mm}-${dd}`,
     date: created.toLocaleDateString("en-US", {
       month: "long",
@@ -113,17 +124,6 @@ export function rowToStressResult(row: StressResultRow): StressResult {
     }),
     time: created.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
   };
-}
-
-export interface StressQuestionRow {
-  id: string;
-  text: string;
-  points: number;
-  sort_order: number;
-}
-
-export function rowToStressQuestion(row: StressQuestionRow): StressQuestion {
-  return { id: row.id, text: row.text, points: row.points };
 }
 
 export interface WorkloadConfigRow {

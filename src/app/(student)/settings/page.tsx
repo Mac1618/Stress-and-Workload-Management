@@ -26,8 +26,8 @@ const notificationPreferences = [
   },
   {
     key: "stressCheckins",
-    label: "Stress check-in reminders",
-    description: "A daily nudge to check in with how you're feeling.",
+    label: "Stress assessment reminders",
+    description: "A reminder when your two-week stress assessment is due.",
     defaultChecked: true,
   },
   {

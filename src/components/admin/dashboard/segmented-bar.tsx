@@ -11,7 +11,15 @@ export interface SegmentPart {
 const MIN_LABEL_SHARE = 12;
 
 /** One whole split into parts: a 28px bar, a block per part, 2px gaps. */
-export function SegmentedBar({ name, parts }: { name: string; parts: SegmentPart[] }) {
+export function SegmentedBar({
+  name,
+  parts,
+  labels = LEVEL_LABEL,
+}: {
+  name: string;
+  parts: SegmentPart[];
+  labels?: Record<CheckInLevel, string>;
+}) {
   const total = parts.reduce((sum, p) => sum + p.value, 0);
   const visible = parts.filter((p) => p.value > 0);
   const share = (value: number) => Math.round((value / total) * 100);
@@ -26,14 +34,14 @@ export function SegmentedBar({ name, parts }: { name: string; parts: SegmentPart
         <div
           role="img"
           aria-label={`${name}: ${visible
-            .map((p) => `${LEVEL_LABEL[p.level]} ${p.value} (${share(p.value)}%)`)
+            .map((p) => `${labels[p.level]} ${p.value} (${share(p.value)}%)`)
             .join(", ")}`}
           className="flex h-7 w-full gap-0.5"
         >
           {visible.map((p) => (
             <div
               key={p.level}
-              title={`${LEVEL_LABEL[p.level]}: ${p.value} (${share(p.value)}%)`}
+              title={`${labels[p.level]}: ${p.value} (${share(p.value)}%)`}
               className="flex min-w-1 basis-0 items-center rounded px-2 text-xs font-semibold"
               style={{
                 flexGrow: p.value,
@@ -53,7 +61,7 @@ export function SegmentedBar({ name, parts }: { name: string; parts: SegmentPart
               className="h-2.5 w-2.5 rounded-sm"
               style={{ backgroundColor: LEVEL_COLOR[p.level] }}
             />
-            {LEVEL_LABEL[p.level]}
+            {labels[p.level]}
             <span className="font-medium text-foreground">{p.value}</span>
           </li>
         ))}

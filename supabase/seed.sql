@@ -32,28 +32,12 @@ on conflict (id) do nothing;
 -- ---------------------------------------------------------------------------
 -- stress_config (singleton)
 -- ---------------------------------------------------------------------------
+-- Ranges start empty: the assessment's guidelines say they must be established
+-- through expert review and pilot testing before results get a level. Advisers
+-- enter them on the Stress Assessment settings page once they are.
 insert into public.stress_config (id, low_max, medium_max)
-values (1, 40, 60)
+values (1, null, null)
 on conflict (id) do nothing;
-
--- ---------------------------------------------------------------------------
--- stress_questions (10 x 10 points = 100)
--- ---------------------------------------------------------------------------
-insert into public.stress_questions (text, points, sort_order)
-select v.text, v.points, v.sort_order
-from (values
-  ('I feel overwhelmed by my academic workload.', 10, 1),
-  ('I have trouble sleeping because I''m thinking about school.', 10, 2),
-  ('I feel physically tired or fatigued during the day.', 10, 3),
-  ('I find it hard to concentrate on my tasks.', 10, 4),
-  ('I feel anxious or worried about deadlines.', 10, 5),
-  ('I feel irritable or easily frustrated.', 10, 6),
-  ('I procrastinate on tasks I need to finish.', 10, 7),
-  ('I experience headaches or muscle tension.', 10, 8),
-  ('I feel like I don''t have enough time to rest.', 10, 9),
-  ('I feel discouraged about keeping up with my studies.', 10, 10)
-) as v(text, points, sort_order)
-where not exists (select 1 from public.stress_questions);
 
 -- ---------------------------------------------------------------------------
 -- recommendations

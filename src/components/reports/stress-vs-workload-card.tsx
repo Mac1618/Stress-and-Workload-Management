@@ -28,18 +28,10 @@ export function StressVsWorkloadCard({ data }: { data: TrendPoint[] }) {
                 tick={{ fontSize: 11, fill: "#64748b" }}
                 interval="preserveStartEnd"
               />
+              {/* Both series are 0–100 now, so they share one axis. */}
               <YAxis
-                yAxisId="stress"
-                domain={[0, 5]}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fontSize: 11, fill: "#64748b" }}
-              />
-              <YAxis
-                yAxisId="workload"
-                orientation="right"
                 domain={[0, 100]}
-                tickFormatter={(value) => `${value}%`}
+                ticks={[0, 25, 50, 75, 100]}
                 tickLine={false}
                 axisLine={false}
                 tick={{ fontSize: 11, fill: "#64748b" }}
@@ -52,19 +44,17 @@ export function StressVsWorkloadCard({ data }: { data: TrendPoint[] }) {
                 wrapperStyle={{ fontSize: 12 }}
               />
               <Line
-                yAxisId="stress"
                 type="monotone"
                 dataKey="stress"
-                name="Stress Level"
+                name="Stress score (0–100)"
                 stroke="#7c3aed"
                 strokeWidth={2.5}
                 dot={{ r: 3, fill: "#7c3aed", strokeWidth: 0 }}
               />
               <Line
-                yAxisId="workload"
                 type="monotone"
                 dataKey="workload"
-                name="Workload (%)"
+                name="Workload (% of capacity)"
                 stroke="#3b82f6"
                 strokeWidth={2.5}
                 dot={{ r: 3, fill: "#3b82f6", strokeWidth: 0 }}

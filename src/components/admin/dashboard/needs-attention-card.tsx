@@ -50,7 +50,7 @@ export function NeedsAttentionCard({ students, sectionLabelOf }: NeedsAttentionC
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
-                      Stress <StressBadge level={stress} />
+                      Stress <StressBadge level={stress} score={student.stressScore} />
                     </span>
                     <span className="flex items-center gap-1">
                       Workload <LevelBadge level={student.workloadLevel} />

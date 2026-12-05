@@ -5,21 +5,31 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { rowToStressResult, type StressResultRow } from "@/lib/supabase/mappers";
 import { useAuth } from "@/context/auth-context";
 import { ACTION_OK, actionFailed, type ActionResult } from "@/lib/action-result";
+import { getTodayIso } from "@/lib/date";
+import {
+  isAssessmentDue,
+  nextDueIso,
+  type Answers,
+  type AssessmentScores,
+} from "@/lib/stress-assessment";
 import type { StressResult } from "@/types/stress-result";
 
 interface SubmitResultInput {
-  score: number;
+  scores: AssessmentScores;
   level: StressResult["level"];
+  answers: Answers;
   topStressors: string[];
 }
 
 interface StressResultsContextValue {
   history: StressResult[];
   latest: StressResult | null;
-  checkinsThisMonth: number;
   loading: boolean;
   submitResult: (input: SubmitResultInput) => Promise<ActionResult>;
-  hasCompletedOn: (dateIso: string) => boolean;
+  /** True when there's no assessment yet or the last one is 14+ days old. */
+  isDue: boolean;
+  /** When the next assessment is due (YYYY-MM-DD), or null before the first. */
+  nextDue: string | null;
 }
 
 const StressResultsContext = createContext<StressResultsContextValue | null>(null);
@@ -60,14 +70,18 @@ export function StressResultsProvider({ children }: { children: React.ReactNode 
   }, [currentUser, supabase]);
 
   const submitResult = useCallback(
-    async ({ score, level, topStressors }: SubmitResultInput): Promise<ActionResult> => {
+    async ({ scores, level, answers, topStressors }: SubmitResultInput): Promise<ActionResult> => {
       if (!currentUser) return actionFailed("You're not signed in.");
       const { data, error } = await supabase
         .from("stress_results")
         .insert({
           user_id: currentUser.id,
-          score,
+          score: scores.overall,
           level,
+          emotional_score: scores.emotional,
+          physical_score: scores.physical,
+          cognitive_score: scores.cognitive,
+          answers,
           top_stressors: topStressors,
         })
         .select()
@@ -82,29 +96,14 @@ export function StressResultsProvider({ children }: { children: React.ReactNode 
     [supabase, currentUser],
   );
 
-  const hasCompletedOn = useCallback(
-    (dateIso: string) => history.some((r) => r.dateIso === dateIso),
-    [history],
-  );
-
-  const checkinsThisMonth = useMemo(() => {
-    const now = new Date();
-    return history.filter((r) => {
-      const [y, m] = r.dateIso.split("-").map(Number);
-      return y === now.getFullYear() && m === now.getMonth() + 1;
-    }).length;
-  }, [history]);
+  const latest = history[0] ?? null;
+  const lastIso = latest?.dateIso ?? null;
+  const isDue = isAssessmentDue(lastIso, getTodayIso());
+  const nextDue = lastIso ? nextDueIso(lastIso) : null;
 
   const value = useMemo(
-    () => ({
-      history,
-      latest: history[0] ?? null,
-      checkinsThisMonth,
-      loading,
-      submitResult,
-      hasCompletedOn,
-    }),
-    [history, checkinsThisMonth, loading, submitResult, hasCompletedOn],
+    () => ({ history, latest, loading, submitResult, isDue, nextDue }),
+    [history, latest, loading, submitResult, isDue, nextDue],
   );
 
   return (

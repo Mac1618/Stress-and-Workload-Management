@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  averageLatestScore,
   NO_STRESSORS_PLACEHOLDER,
   countStress,
   countWorkload,
@@ -42,6 +43,7 @@ function student(overrides: Partial<StudentRecord> = {}): StudentRecord {
     tasksPending: 0,
     tasksOverdue: 0,
     tasksCompleted: 0,
+    stressScore: 20,
     ...overrides,
   };
 }
@@ -68,7 +70,7 @@ test("countStress and countWorkload tally each level", () => {
     student({ stressLevel: "Low", workloadLevel: "Low" }),
     student({ lastCheckInAt: null, workloadLevel: "Low" }),
   ];
-  assert.deepEqual(countStress(list), { Low: 1, Medium: 0, High: 2, None: 1 });
+  assert.deepEqual(countStress(list), { Low: 1, Medium: 0, High: 2, Unclassified: 0, None: 1 });
   assert.deepEqual(countWorkload(list), { Low: 2, Medium: 1, High: 1 });
 });
 
@@ -98,6 +100,7 @@ test("stressBySection follows group order, skips empty sections, puts Unassigned
     Low: 1,
     Medium: 0,
     High: 0,
+    Unclassified: 0,
     None: 1,
     total: 2,
   });
@@ -162,4 +165,16 @@ test("needsAttention ranks high stress + high workload first, then by overdue, a
     ["Both", "Stress", "Workload", "Overdue"],
   );
   assert.equal(needsAttention(list, 2).length, 2);
+});
+
+test("a check-in without a level counts as Unclassified, not as Low", () => {
+  const list = [
+    student({ stressLevel: null, stressScore: 70 }),
+    student({ stressLevel: "High", stressScore: 90 }),
+    student({ lastCheckInAt: null, stressLevel: null, stressScore: null }),
+  ];
+  assert.deepEqual(countStress(list), { Low: 0, Medium: 0, High: 1, Unclassified: 1, None: 1 });
+  assert.equal(stressLevelOf(list[0]), "Unclassified");
+  assert.equal(averageLatestScore(list), 80);
+  assert.equal(averageLatestScore([list[2]]), null);
 });

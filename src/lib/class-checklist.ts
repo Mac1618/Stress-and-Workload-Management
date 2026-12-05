@@ -56,14 +56,16 @@ export function filterStudents(
   });
 }
 
-const LEVEL_RANK = { None: 0, Low: 1, Medium: 2, High: 3 } as const;
+const LEVEL_RANK = { None: 0, Unclassified: 1, Low: 2, Medium: 3, High: 4 } as const;
 
 /** A sorted copy: worst first for every column except name. */
 export function sortStudents(students: StudentRecord[], sort: ChecklistSort): StudentRecord[] {
   const byName = (a: StudentRecord, b: StudentRecord) => a.name.localeCompare(b.name);
   const key: Record<ChecklistSort, (s: StudentRecord) => number> = {
     name: () => 0,
-    stress: (s) => LEVEL_RANK[stressLevelOf(s)],
+    // Level first, then score (0–100) within a level, so results without a
+    // level yet still sort by how stressed the student reported being.
+    stress: (s) => LEVEL_RANK[stressLevelOf(s)] * 1000 + (s.stressScore ?? 0),
     workload: (s) => LEVEL_RANK[s.workloadLevel],
     overdue: (s) => s.tasksOverdue,
   };

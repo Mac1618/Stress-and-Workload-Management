@@ -23,6 +23,7 @@ import { useStressHistory } from "@/components/admin/dashboard/use-stress-histor
 import { useGroups } from "@/context/groups-context";
 import { useStressConfig } from "@/context/stress-config-context";
 import {
+  averageLatestScore,
   countStress,
   countWorkload,
   needsAttention,
@@ -71,6 +72,8 @@ export default function AdminDashboardPage() {
   }, [history.entries, scoped]);
 
   const stress = countStress(scoped);
+  const rangesSet = config.ranges !== null;
+  const averageScore = averageLatestScore(scoped);
   const workload = countWorkload(scoped);
   const pendingApprovals = students.filter((s) => s.status === "pending").length;
   const staleCheckIns = notCheckedInSince(scoped, now, 7);
@@ -152,9 +155,18 @@ export default function AdminDashboardPage() {
           iconClassName="text-indigo-600"
         />
         <StatCard
-          label="High stress"
-          value={stress.High}
-          sublabel={`${percent(stress.High, scoped.length)} of students, latest check-in`}
+          {...(rangesSet
+            ? {
+                label: "High stress",
+                value: stress.High,
+                sublabel: `${percent(stress.High, scoped.length)} of students, latest check-in`,
+              }
+            : {
+                // No levels until the ranges are set, so show the average score.
+                label: "Average stress score",
+                value: averageScore === null ? "—" : `${averageScore} / 100`,
+                sublabel: "Latest check-ins · levels not set yet",
+              })}
           icon={HeartPulse}
           cardClassName="bg-rose-50"
           iconWrapClassName="bg-rose-100"
@@ -181,11 +193,16 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <LevelSplitCard stress={stress} workload={workload} />
-        <StressWorkloadGridCard cells={stressWorkloadGrid(scoped)} noCheckIn={stress.None} />
+        <LevelSplitCard stress={stress} workload={workload} rangesSet={rangesSet} />
+        <StressWorkloadGridCard
+          cells={stressWorkloadGrid(scoped)}
+          noCheckIn={stress.None}
+          noLevel={stress.Unclassified}
+          rangesSet={rangesSet}
+        />
         <StressTrendCard
           weeks={weeklyAverageStress(scopedHistory, now, WEEKS)}
-          thresholds={config.thresholds}
+          ranges={config.ranges}
           levelOf={computeStressLevel}
         />
         <TopStressorsCard items={topStressors(scopedHistory, 5)} checkedIn={checkedInRecently} />

@@ -6,7 +6,7 @@ import {
   AXIS_TEXT,
   GRID_COLOR,
   LEVEL_COLOR,
-  LEVEL_LABEL,
+  STRESS_LABEL,
   STRESS_ORDER,
 } from "@/components/admin/dashboard/chart-theme";
 import type { SectionStressRow } from "@/lib/adviser-dashboard";
@@ -25,7 +25,7 @@ export function StressBySectionCard({ rows }: { rows: SectionStressRow[] }) {
       title="Stress by section"
       description="Students per section, by latest check-in."
       table={{
-        columns: ["Section", ...STRESS_ORDER.map((l) => LEVEL_LABEL[l]), "Total"],
+        columns: ["Section", ...STRESS_ORDER.map((l) => STRESS_LABEL[l]), "Total"],
         rows: rows.map((r) => [r.label, ...STRESS_ORDER.map((l) => r[l]), r.total]),
       }}
     >
@@ -42,7 +42,7 @@ export function StressBySectionCard({ rows }: { rows: SectionStressRow[] }) {
                   className="h-2.5 w-2.5 rounded-sm"
                   style={{ backgroundColor: LEVEL_COLOR[level] }}
                 />
-                {LEVEL_LABEL[level]}
+                {STRESS_LABEL[level]}
               </li>
             ))}
           </ul>
@@ -89,7 +89,7 @@ export function StressBySectionCard({ rows }: { rows: SectionStressRow[] }) {
                               className="h-2 w-2 rounded-sm"
                               style={{ backgroundColor: LEVEL_COLOR[level] }}
                             />
-                            {LEVEL_LABEL[level]}: {row[level]}
+                            {STRESS_LABEL[level]}: {row[level]}
                           </p>
                         ))}
                       </div>
@@ -100,7 +100,7 @@ export function StressBySectionCard({ rows }: { rows: SectionStressRow[] }) {
                   <Bar
                     key={level}
                     dataKey={level}
-                    name={LEVEL_LABEL[level]}
+                    name={STRESS_LABEL[level]}
                     stackId="stress"
                     fill={LEVEL_COLOR[level]}
                     isAnimationActive={false}

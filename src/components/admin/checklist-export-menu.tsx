@@ -21,9 +21,12 @@ import type { Group, StudentRecord } from "@/types/group";
 interface CheckInRow {
   user_id: string;
   score: number;
-  level: string;
+  level: string | null;
   top_stressors: string[] | null;
   created_at: string;
+  emotional_score: number | null;
+  physical_score: number | null;
+  cognitive_score: number | null;
 }
 
 interface ChecklistExportMenuProps {
@@ -60,7 +63,9 @@ export function ChecklistExportMenu({ students, groups, scopeLabel }: ChecklistE
         const { rows, error } = await fetchAllRows<CheckInRow>((from, to) =>
           supabase
             .from("stress_results")
-            .select("user_id, score, level, top_stressors, created_at")
+            .select(
+              "user_id, score, level, top_stressors, created_at, emotional_score, physical_score, cognitive_score",
+            )
             .order("created_at")
             .order("id")
             .range(from, to),
@@ -72,6 +77,14 @@ export function ChecklistExportMenu({ students, groups, scopeLabel }: ChecklistE
             userId: row.user_id,
             score: row.score,
             level: row.level,
+            dimensions:
+              row.emotional_score != null && row.physical_score != null && row.cognitive_score != null
+                ? {
+                    emotional: row.emotional_score,
+                    physical: row.physical_score,
+                    cognitive: row.cognitive_score,
+                  }
+                : null,
             topStressors: row.top_stressors ?? [],
             createdAt: row.created_at,
           }));

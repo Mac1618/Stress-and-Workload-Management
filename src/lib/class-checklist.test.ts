@@ -36,6 +36,7 @@ function student(overrides: Partial<StudentRecord> = {}): StudentRecord {
     tasksPending: 0,
     tasksOverdue: 0,
     tasksCompleted: 0,
+    stressScore: 20,
     ...overrides,
   };
 }
